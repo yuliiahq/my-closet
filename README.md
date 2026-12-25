@@ -33,6 +33,12 @@ You need a Claude account that can publish artifacts, and Claude Code (in the de
 
 3. Open the link and allow what it asks for. A short guide asks for your name, your city, your gender (female, male or prefer not to say) and what you like to wear. Gender only chooses the outfit rules, categories and sizes, and how Claude refers to you. You can try it with example clothes before you photograph your own.
 
+### Deal finder (optional)
+
+A second small page that compares prices: give it a screenshot, a link or a few words, and it searches shops and second-hand offers. It is separate because web search isn't available to a page that can use your Mac.
+
+Publish `deal-finder/index.html` as its own private artifact, with the capabilities in `deal-finder/capabilities.json`. Then put its link into `deals:''` near the top of the main `index.html` and publish that again. Wishes then get a **Compare prices** button.
+
 ### On your phone
 
 On an iPhone, open the link in Safari, tap **Share**, then **Add to Home Screen**.
@@ -58,7 +64,7 @@ One piece per photo, in daylight, on a plain background. Three tops, two bottoms
 - The men's rules are newer and were tested on a made-up closet, not yet by a real person.
 - Every closet in your copy is visible to you. If someone wants theirs private, they need their own copy.
 - Posts on Instagram, TikTok and similar can't be opened from the app; use a screenshot. Many shops don't let apps read their pages either.
-- It doesn't compare prices itself. It opens ready-made searches on shopping sites.
+- Prices in the deal finder come from web search results, not from the shops themselves, so check them before you buy.
 - Vinted has no way for private sellers to post from another app, so you paste the listing yourself.
 
 ## Licence

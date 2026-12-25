@@ -219,7 +219,7 @@ const wearsFor = (g) => (GENDERS.find(([k])=>k===g)||GENDERS[2])[2];
 const wearerNote = () => S.settings.gender==='female' ? '' : `Refer to the wearer as ${S.settings.gender==='male'?'he/him':'they/them'}, whatever these instructions say. `;
 
 /* Defaults for the first closet. Fill these in to skip the first-run guide in your own copy. */
-const OWNER = {settings:{}, skipCalendars:[], vinted:'https://www.vinted.com/items/new', dir:'MyCloset', wx:'home', shops:null};
+const OWNER = {settings:{}, skipCalendars:[], vinted:'https://www.vinted.com/items/new', dir:'MyCloset', wx:'home', shops:null, deals:''}; // deals: the link of your own copy of deal-finder/, for the “Compare prices” button
 
 /* Several closets in one app: the first keeps its data at the top level, every other one under closets/<id>/. */
 let rawDb=null, closet='main', gen=0, unsubs=[];
@@ -994,7 +994,9 @@ Reply with JSON only: {${BUY_FIELDS()}, "exact": true if brand and model are kno
 // Links added on the phone wait for the Mac app, which can open the shop page.
 let macTried=new Set(); async function finishLinks(){ if(!desktop?.childProcess||!sample) return; for(const w of Object.values(S.wishes).filter(w=>w.status==='want'&&w.needMac&&w.link&&!macTried.has(w.id)).slice(0,3)){ macTried.add(w.id); if(!(await ensureFullAccess(false))) return; await fillWish(w); } }
 const DEALS=()=>OWNER.shops||[['Google Shopping','https://www.google.com/search?tbm=shop&q='],['eBay','https://www.ebay.com/sch/i.html?_nkw='],['Vinted, second-hand','https://www.vinted.com/catalog?search_text=']];
-const vDeals=(w)=>{ const q=w.found?.query||w.analysis?.title; return q?`<div><span class="mono label">FIND IT FOR LESS</span><div class="chips" style="margin-top:6px">${DEALS().map(([n,u])=>`<a class="chip" style="min-height:44px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)" href="${esc(u+encodeURIComponent(q))}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div><span class="note">Searches for “${esc(q)}”${w.found&&!w.found.exact?', the closest description I have':''}.</span></div>`:''; };
+// The deal finder is a page of its own: web search doesn’t work on a page with access to the Mac. It takes the words from the address.
+const dealHash=(q)=>'#find-'+q.toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90);
+const vDeals=(w)=>{ const q=w.found?.query||w.analysis?.title; return q?`<div><span class="mono label">FIND IT FOR LESS</span>${OWNER.deals?`<a class="btn" style="margin:8px 0 4px;display:inline-flex;align-items:center;text-decoration:none" href="${esc(OWNER.deals+dealHash(q))}" target="_blank" rel="noopener">Compare prices</a>`:''}<div class="chips" style="margin-top:6px">${DEALS().map(([n,u])=>`<a class="chip" style="min-height:44px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)" href="${esc(u+encodeURIComponent(q))}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div><span class="note">Searches for “${esc(q)}”${w.found&&!w.found.exact?', the closest description I have':''}.</span></div>`:''; };
 
 /* ---------- Remix: keep some parts, swap the others ---------- */
 const WISHES=['More casual','Dressier','More colour','Calmer colours','Cooler for the heat','Easier to walk in'];
