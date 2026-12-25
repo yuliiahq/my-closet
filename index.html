@@ -13,7 +13,11 @@
 --bg:light-dark(#f7f1ea,#17121c);--card:light-dark(#fffcf8,#221b29);--white:light-dark(#ffffff,#2a2232);
 --ink:light-dark(#14110f,#f3eef7);--muted:light-dark(#4a4540,#c9c0d1);--line:light-dark(rgb(20 17 15/.12),rgb(255 255 255/.12));
 --purple:light-dark(#7b3fb8,#b894e6);--ptext:light-dark(#6b2fa0,#cdb2f0);--lav:light-dark(#efe3fb,#33264a);--lime:#d9f99d;
---onp:light-dark(#ffffff,#17121c);--hero:linear-gradient(160deg,#2e1150 0%,#5b2a86 50%,#a77bd6 100%)}
+--onp:light-dark(#ffffff,#17121c);--hero:linear-gradient(160deg,#2e1150 0%,#5b2a86 50%,#a77bd6 100%);--deep:#6b2fa0}
+:root[data-look=navy]{--bg:light-dark(#f3f5f9,#10151d);--purple:light-dark(#2b5fa8,#8fb8ee);--ptext:light-dark(#1f4f92,#b5d0f5);--lav:light-dark(#e1ebf9,#1f2d42);--lime:#bfe3ff;--hero:linear-gradient(160deg,#0c1d3a 0%,#1f4a86 50%,#6f9fd8 100%);--deep:#1f4f92}
+:root[data-look=forest]{--bg:light-dark(#f4f5ef,#121812);--purple:light-dark(#2f6b4a,#8fcca6);--ptext:light-dark(#25583c,#b5e0c5);--lav:light-dark(#e0efe5,#1e3528);--lime:#ece59f;--hero:linear-gradient(160deg,#0f2a1c 0%,#2a5f42 50%,#7fb394 100%);--deep:#25583c}
+:root[data-look=graphite]{--bg:light-dark(#f4f4f3,#141416);--purple:light-dark(#3a3a40,#c9c9d1);--ptext:light-dark(#2c2c31,#dcdce2);--lav:light-dark(#e6e6e9,#2c2c33);--lime:#f5d76e;--hero:linear-gradient(160deg,#101013 0%,#34343a 50%,#8a8a94 100%);--deep:#2c2c31}
+:root[data-look=clay]{--purple:light-dark(#a8482c,#eea58d);--ptext:light-dark(#8a3820,#f5c3b1);--lav:light-dark(#fae5dd,#43281f);--lime:#ffe0a3;--hero:linear-gradient(160deg,#3a130a 0%,#8f3e26 50%,#d98e74 100%);--deep:#8a3820}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Inter Tight',system-ui,sans-serif;overflow-x:clip}
@@ -49,13 +53,13 @@ h2{font-weight:800;font-size:clamp(26px,3.2vw,36px)}
 .hero{background:var(--hero);border-radius:30px;padding:clamp(22px,4vw,40px);display:flex;flex-wrap:wrap;gap:28px;align-items:center;color:#fff}
 .hero .copy{flex:1 1 340px;display:flex;flex-direction:column;gap:14px}
 .pill{align-self:flex-start;border:1px solid rgb(255 255 255/.5);border-radius:999px;padding:5px 13px;background:rgb(255 255 255/.12)}
-.hero p{margin:0;font-size:18px;color:#f3ecff;max-width:460px}
-.wx{flex:0 1 340px;background:#fffcf8;color:#14110f;border-radius:24px;padding:20px;box-shadow:0 24px 50px rgb(46 17 80/.25);display:flex;flex-direction:column;gap:12px}
+.hero p{margin:0;font-size:18px;color:rgb(255 255 255/.92);max-width:460px}
+.wx{flex:0 1 340px;background:#fffcf8;color:#14110f;border-radius:24px;padding:20px;box-shadow:0 24px 50px rgb(20 17 15/.25);display:flex;flex-direction:column;gap:12px}
 .wx .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .wx .temp{font-weight:800;font-size:50px;line-height:1;letter-spacing:-.05em}
 .wx .parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .wx .parts div{background:#f7f1ea;border-radius:12px;padding:8px;text-align:center}
-.wx .label{color:#6b2fa0}.wx .muted{color:#4a4540}
+.wx .label{color:var(--deep)}.wx .muted{color:#4a4540}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--white);border-radius:999px;padding:8px 14px;min-height:38px;font-size:14px}
 .wx .chip{background:#fff;border-color:rgb(20 17 15/.15);color:#14110f}
@@ -171,6 +175,7 @@ main .rowc .seg{flex:none;width:100%}@media(max-width:620px){.comfy>span{flex-ba
 #tray{position:fixed;right:22px;bottom:22px;z-index:14}#tray:empty{display:none}#tray button{display:flex;align-items:center;gap:12px;border:0;border-radius:999px;background:#14110f;color:#fff;padding:8px 20px 8px 10px;font-weight:700;font-size:16px;min-height:60px;box-shadow:0 8px 28px rgb(20 17 15/.35)}#tray .tile{width:44px;height:44px;border-radius:50%;margin-left:-16px;border:2px solid #14110f}#tray .tile:first-child{margin-left:0}
 @media(max-width:820px){#tray{right:12px;bottom:calc(82px + env(safe-area-inset-bottom))}}
 .saved{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}.verdict{border-radius:16px;padding:12px 16px;background:var(--lav);display:flex;flex-direction:column;gap:4px}.verdict.bad{background:light-dark(#fde7e4,#4a2622)}
+.looks{display:flex;flex-wrap:wrap;gap:10px}.looks button{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:999px;background:var(--white);padding:6px 16px 6px 6px;min-height:48px;font-weight:600}.looks i{width:36px;height:36px;border-radius:50%}.looks button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
 .setup{max-width:620px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:18px;padding:12px 0}.fld{display:flex;flex-direction:column;gap:6px;font-weight:600}.need{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.first aside .seg,.first aside nav,.first aside .side-foot,.first #tray{display:none!important}
 </style>
 </head>
@@ -207,6 +212,11 @@ const S = {wishes:{}, wishFilter:'all', wishBusy:{}, forecast:{}, trips:{}, trip
   loaded:{items:false,wears:false}, busy:{}, draft:null, live:'unknown'};
 let db=null, assets=null, sample=null, desktop=null, imagesOk=false; let mcp=null;
 
+// Colour themes: the CSS lives in :root[data-look=…]; the choice is saved with the settings.
+const LOOKS=[['purple','Purple',['#2e1150','#5b2a86','#a77bd6']],['navy','Navy',['#0c1d3a','#1f4a86','#6f9fd8']],['forest','Forest',['#0f2a1c','#2a5f42','#7fb394']],['graphite','Graphite',['#101013','#34343a','#8a8a94']],['clay','Clay',['#3a130a','#8f3e26','#d98e74']]];
+const lookNow=()=>LOOKS.find(([k])=>k===S.settings.look)||LOOKS[0];
+function applyLook(k=S.settings.look){ const ok=LOOKS.some(l=>l[0]===k)?k:'purple'; if(document.documentElement.dataset.look===ok) return; document.documentElement.dataset.look=ok; try{ localStorage.setItem('look',ok); }catch{} if(desktop?.app) try{ desktop.app.dock.setIcon(drawIcon()); }catch(e){ console.error(e); } }
+const lookPicker=()=>`<div class="looks" role="group" aria-label="Colours">${LOOKS.map(([k,l,c])=>`<button type="button" data-act="look-pick" data-v="${k}" aria-pressed="${lookNow()[0]===k}"><i style="background:linear-gradient(160deg,${c.join(',')})"></i>${l}</button>`).join('')}</div>`;
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayKey = (d=new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -932,7 +942,8 @@ function vSetup(){ const n=S.step||1, d=S.setup||(S.setup={styles:new Set()});
   const head=(t,p)=>`<span class="mono label">STEP ${n} OF 3</span><h1 style="font-size:clamp(30px,7vw,44px)">${t}</h1><p style="margin:0">${p}</p>`;
   const body=n===1?`${head('Let’s set up your closet','It takes about a minute. Everything stays private to your Claude account.')}
       <label class="fld">What should I call you?<input id="su-name" name="name" maxlength="30" autocomplete="given-name" value="${esc(d.name)}" ${box}></label>
-      <label class="fld">Which city do you live in?<input id="su-city" name="city" required maxlength="80" placeholder="Lisbon, Portugal" value="${esc(d.city)}" ${box}><span class="note">For the weather. You can switch to a trip any time.</span></label>`
+      <label class="fld">Which city do you live in?<input id="su-city" name="city" required maxlength="80" placeholder="Lisbon, Portugal" value="${esc(d.city)}" ${box}><span class="note">For the weather. You can switch to a trip any time.</span></label>
+      <div class="fld">Pick your colours${lookPicker()}</div>`
     :n===2?`${head('What do you like to wear?','Pick a few, add your own words, or skip it. You can change it later under My style.')}
       <div class="chips">${STYLES.map(x=>`<button class="chip" style="min-height:44px" type="button" data-act="su-style" data-v="${x}" aria-pressed="${d.styles.has(x)}">${x}</button>`).join('')}</div>
       <label class="fld">In your own words<textarea id="su-words" name="words" rows="3" maxlength="1000" placeholder="I love wide trousers and never wear yellow" ${box}>${esc(d.words)}</textarea></label>
@@ -1096,8 +1107,8 @@ function vToday(){
       <div class="row" style="justify-content:flex-start;gap:16px"><span class="temp">${esc(w.temperatureC)}°</span><span><strong>${esc(w.summary)}</strong><br><span class="muted">feels ${esc(w.feelsLikeC)}° · ${esc(w.precipitationChance)}% rain</span></span></div>
       <div class="rain ${rainInfo(w).wet?'wet':''}">${rainInfo(w).wet?'☂ ':''}${esc(rainInfo(w).text)}</div>
       ${w.parts?.length?`<div class="parts">${w.parts.map(p=>`<div><span class="mono muted">${esc(p.label)}</span><br><strong>${esc(p.temperatureC)}°</strong></div>`).join('')}</div>`:''}
-      ${w.live && !S.showPresets ? '<button class="link" style="color:#6b2fa0;font-size:14px" data-act="presets">Not right? Set it myself</button>'
-        : `<div class="chips" aria-label="Set the weather yourself">${PRESETS.map(p=>`<button class="chip" data-act="wx" data-v="${p.k}" aria-pressed="${w.preset===p.k}">${p.label}</button>`).join('')}</div>${desktop?.childProcess&&!w.live?'<button class="link" style="color:#6b2fa0;font-size:14px" data-act="live">Use live weather</button>':''}`}`
+      ${w.live && !S.showPresets ? '<button class="link" style="color:var(--deep);font-size:14px" data-act="presets">Not right? Set it myself</button>'
+        : `<div class="chips" aria-label="Set the weather yourself">${PRESETS.map(p=>`<button class="chip" data-act="wx" data-v="${p.k}" aria-pressed="${w.preset===p.k}">${p.label}</button>`).join('')}</div>${desktop?.childProcess&&!w.live?'<button class="link" style="color:var(--deep);font-size:14px" data-act="live">Use live weather</button>':''}`}`
     : `<div class="row"><span class="mono label">WEATHER · ${esc(place.toUpperCase())}</span></div><strong>What’s it like out?</strong>
       <div class="chips">${PRESETS.map(p=>`<button class="chip" data-act="wx" data-v="${p.k}">${p.label}</button>`).join('')}</div>
       ${desktop?.childProcess?'<button class="btn small" data-act="live">Get live weather</button>':'<span class="note muted">In the Mac app this fills in by itself.</span>'}`;
@@ -1127,7 +1138,7 @@ function vTripSetup(){
   const t=S.settings.trip||{};
   const list=Object.values(S.trips).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
   if(list.length) return `<section class="hero"><div class="copy"><span class="pill mono">TRIP MODE</span><h1>Which trip?</h1><p>The weather and today’s looks switch to it, using what you packed.</p></div>
-    <div class="wx">${list.slice(0,5).map(tr=>`<button class="btn ghost" style="border-color:#14110f;color:#14110f" data-act="activate-trip" data-id="${esc(tr.id)}">${esc(tr.name)}</button>`).join('')}<a class="link" style="color:#6b2fa0" href="#trips">New trip</a><button class="link" style="color:#6b2fa0" data-act="mode" data-v="everyday">Back to ${esc(homeName())}</button></div></section>`;
+    <div class="wx">${list.slice(0,5).map(tr=>`<button class="btn ghost" style="border-color:#14110f;color:#14110f" data-act="activate-trip" data-id="${esc(tr.id)}">${esc(tr.name)}</button>`).join('')}<a class="link" style="color:var(--deep)" href="#trips">New trip</a><button class="link" style="color:var(--deep)" data-act="mode" data-v="everyday">Back to ${esc(homeName())}</button></div></section>`;
   return `<section class="hero"><div class="copy"><span class="pill mono">TRIP MODE</span><h1>Where are you going?</h1><p>The weather and today’s looks switch to your trip.</p></div>
     <form class="wx" data-form="trip"><label class="mono label" for="tn">TRIP NAME</label><input id="tn" name="name" value="${esc(t.name)}" placeholder="Lisbon in May" style="font-size:16px;border:1px solid rgb(20 17 15/.15);border-radius:12px;padding:10px;min-height:44px">
     <label class="mono label" for="tc">CITY</label><input id="tc" name="city" required value="${esc(t.place)}" placeholder="Lisbon" style="font-size:16px;border:1px solid rgb(20 17 15/.15);border-radius:12px;padding:10px;min-height:44px">
@@ -1370,6 +1381,7 @@ const BODY_FIELDS=[['height','Height'],['bust','Bust'],['underbust','Under bust'
 function bodyLine(){ const b=S.body, parts=BODY_FIELDS.filter(([k])=>String(b[k]||'').trim()).map(([k,l])=>`${l.toLowerCase()} ${String(b[k]).trim()}${k==='bra'?'':' cm'}`); return parts.join(', '); }
 function vStyle(){
   return `<div class="head"><div><span class="mono label">■ my style</span><h1>What I like to wear</h1></div></div>
+    <section class="list"><span class="mono label">COLOURS</span>${lookPicker()}</section>
     <p class="note">Claude reads this every time it picks your looks. Change anything that isn’t you; it’s private to you.</p>
     <form data-form="style" class="list"><label class="mono label" for="st">STYLE NOTES</label>
       <textarea id="st" name="style" rows="16" maxlength="3000" style="font:16px/1.55 'Inter Tight',sans-serif;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:18px;padding:16px">${esc(S.style)}</textarea>
@@ -1586,6 +1598,7 @@ async function act(el){
     if(cur&&cur.key===p.key) await ref.delete(); else await ref.set({day:dayKey(), key:p.key, name:p.name, itemIds:p.ids, mode:mode(), at:Date.now()});
     return;
   }
+  if(a==='look-pick'){ const look=el.dataset.v; S.settings={...S.settings,look}; applyLook(look); document.querySelectorAll('[data-act=look-pick]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===look)); if(S.settings.setup) await db.doc('settings/main').set(S.settings); return; }
   if(a==='su-style'){ keepSetup(); const t=S.setup.styles, v=el.dataset.v; t.has(v)?t.delete(v):t.add(v); el.setAttribute('aria-pressed',t.has(v)); return; }
   if(a==='su-back'){ keepSetup(); S.step=(S.step||1)-1; render(); return; }
   if(a==='su-examples'){ if(!examples().length){ el.disabled=true; await addExamples(); } return; }
@@ -1746,12 +1759,13 @@ setInterval(()=>{ if(document.visibilityState==='visible'&&db){ refreshIfStale()
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&db){ refreshIfStale(); if(mcp) loadPlans(false); } });
 
 function drawIcon(){ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
-  const gr=g.createLinearGradient(0,0,256,256); gr.addColorStop(0,'#2e1150'); gr.addColorStop(.55,'#5b2a86'); gr.addColorStop(1,'#a77bd6');
+  const gr=g.createLinearGradient(0,0,256,256); lookNow()[2].forEach((c,i)=>gr.addColorStop([0,.55,1][i],c));
   g.fillStyle=gr; g.beginPath(); g.roundRect(8,8,240,240,56); g.fill();
   g.fillStyle='#fff'; g.font='800 150px "Inter Tight", sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText((S.settings.name||'m')[0].toLowerCase(),118,112);
   g.fillStyle='#d9f99d'; g.beginPath(); g.arc(178,170,20,0,Math.PI*2); g.fill(); return c.toDataURL('image/png'); }
 
 async function start(){
+  try{ applyLook(localStorage.getItem('look')||'purple'); }catch{}
   route();
   window.claude?.use('mcp').then(m=>{ mcp=m; loadPlans(true); },()=>loadPlans(true)); setTimeout(()=>{ if(S.cal.state==='loading'){ S.cal.state='off'; render(); } },9000); // never hold the looks back for the calendar
   [db, assets, sample, desktop] = await Promise.all(['db','assets','sample','desktop'].map(n=>window.claude?.use(n).catch(()=>null) ?? null));
@@ -1774,7 +1788,7 @@ async function start(){
   db.doc(PICKS_DOC).onSnapshot(s=>{ AI.doc=s.exists?s.data():null; if(!s.metadata?.fromCache) S.loaded.picks=true; render(); }, console.error);
   db.collection('weather').onSnapshot(s=>{ S.weather=Object.fromEntries(s.docs.map(d=>[d.id,d.data()])); render(); }, console.error);
   let first=true;
-  db.doc('settings/main').onSnapshot(s=>{ if(s.exists) S.settings={mode:'everyday',trip:null,...s.data()}; if(!s.metadata?.fromCache||s.exists) S.loaded.main=true; render(); if(S.settings.setup&&mcp&&S.cal.day!==dayKey()) loadPlans(true); if(first&&!s.metadata.fromCache&&S.settings.setup){ first=false; refreshIfStale(); } }, console.error);
+  db.doc('settings/main').onSnapshot(s=>{ if(s.exists) S.settings={mode:'everyday',trip:null,...s.data()}; if(s.exists) applyLook(); if(!s.metadata?.fromCache||s.exists) S.loaded.main=true; render(); if(S.settings.setup&&mcp&&S.cal.day!==dayKey()) loadPlans(true); if(first&&!s.metadata.fromCache&&S.settings.setup){ first=false; refreshIfStale(); } }, console.error);
 }
 start();
 }

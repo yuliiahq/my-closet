@@ -16,6 +16,7 @@ It is one HTML file that runs as a private [Claude artifact](https://claude.ai).
 - **Keep or sell.** See what you haven't worn and what goes with nothing, and get a listing to paste into Vinted.
 - **Wishlist** that checks a new piece against your closet before you buy it.
 - **Period calendar** (optional) for darker, comfier outfits on those days.
+- **Five colour themes**: purple, navy, forest, graphite and clay.
 
 ## Set it up
 
