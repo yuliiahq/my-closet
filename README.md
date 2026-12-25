@@ -13,8 +13,12 @@ It is one HTML file that runs as a private [Claude artifact](https://claude.ai).
 - **Make your own outfit.** Tap + on a few pieces, see them together, then save the outfit or say no to it.
 - **Outfit rules** for women's and men's clothes: colours, prints, fabrics, fit and occasions, down to belt and shoes. It learns from what you change.
 - **Trips** with a packing list, and outfits only from what you packed.
+- **Plan your week.** One tap fills seven days for each day's weather, without wearing the same top twice.
+- **New buys from a screenshot.** A picture of the shop page or the order email fills in name, brand and price.
+- **Your closet in numbers:** what you paid, cost per wear, near-duplicates, and the basics that would go with most of your clothes.
 - **Keep or sell.** See what you haven't worn and what goes with nothing, and get a listing to paste into Vinted.
-- **Wishlist** that checks a new piece against your closet before you buy it.
+- **Wishlist** that checks a new piece against your closet before you buy it. Paste a shop link or add a screenshot of an ad or post, and get searches to find it for less.
+- **Closets for other people.** Tap the name at the top to add one, each with its own clothes, rules and sizes.
 - **Period calendar** (optional) for darker, comfier outfits on those days.
 - **Five colour themes**: purple, navy, forest, graphite and clay.
 
@@ -52,7 +56,9 @@ One piece per photo, in daylight, on a plain background. Three tops, two bottoms
 
 - It has been used mostly by one person, with one closet. Expect rough edges.
 - The men's rules are newer and were tested on a made-up closet, not yet by a real person.
-- One closet per copy. To set it up for someone else, do it in their Claude account, or publish a second copy in yours.
+- Every closet in your copy is visible to you. If someone wants theirs private, they need their own copy.
+- Posts on Instagram, TikTok and similar can't be opened from the app; use a screenshot. Many shops don't let apps read their pages either.
+- It doesn't compare prices itself. It opens ready-made searches on shopping sites.
 - Vinted has no way for private sellers to post from another app, so you paste the listing yourself.
 
 ## Licence
