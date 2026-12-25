@@ -1,0 +1,58 @@
+# My closet
+
+Your wardrobe as an app. Photograph your clothes once, and get three outfits a day from what you already own, picked for the weather and your plans.
+
+It is one HTML file that runs as a private [Claude artifact](https://claude.ai). There is no server to set up, and your clothes are saved in your own Claude account.
+
+![The Today page with the weather, using example clothes](screenshot.jpg)
+
+## What it does
+
+- **Three outfits a day** for the weather, with rain by the hour and, if you allow it, today's plans from Google Calendar.
+- **Remix.** Like the skirt but not the top? Tap the top and try the others that go with it.
+- **Make your own outfit.** Tap + on a few pieces, see them together, then save the outfit or say no to it.
+- **Outfit rules** for colours, prints, fabrics and occasions. It learns from what you change.
+- **Trips** with a packing list, and outfits only from what you packed.
+- **Keep or sell.** See what you haven't worn and what goes with nothing, and get a listing to paste into Vinted.
+- **Wishlist** that checks a new piece against your closet before you buy it.
+- **Period calendar** (optional) for darker, comfier outfits on those days.
+
+## Set it up
+
+You need a Claude account that can publish artifacts, and Claude Code (in the desktop app or the terminal).
+
+1. Download or clone this repository and open its folder in Claude Code.
+2. Paste this:
+
+   > Publish index.html from this folder as a new private artifact called "My closet", with the capabilities in capabilities.json. Then give me the link.
+
+3. Open the link and allow what it asks for. A short guide asks for your name, your city and what you like to wear. You can try it with example clothes before you photograph your own.
+
+### On your phone
+
+On an iPhone, open the link in Safari, tap **Share**, then **Add to Home Screen**.
+
+### On a Mac
+
+From the Claude desktop app you can install it as a Mac app. Only the Mac app can fetch live weather and cut the background out of your photos (it uses Apple Vision, so the Xcode command line tools must be installed). It asks for full access to do both. Everywhere else, you set the weather with one tap or use the last forecast from your Mac.
+
+## Good photos
+
+One piece per photo, in daylight, on a plain background. Three tops, two bottoms and a pair of shoes are enough to start.
+
+## Privacy
+
+- Your clothes, photos and notes are stored with your artifact. The rules in `capabilities.json` let only you read them.
+- Claude sees your photos when it tags them, and your list of clothes, style notes and today's plans when it styles you.
+- Lingerie stays blurred and is never sent to Claude for outfits. On period days Claude gets the clothing rules, not the reason.
+- Calendar events are read when you open the app and are not saved. You can leave calendars out under **My style**.
+
+## Limits
+
+- It has been used mostly by one person, with one closet. Expect rough edges.
+- The outfit rules are written for women's clothes.
+- Vinted has no way for private sellers to post from another app, so you paste the listing yourself.
+
+## Licence
+
+[MIT](LICENSE). The first version of the outfit picking was based on [Sardrobe](https://github.com/omarkawach/sardrobe) by Omar Kawach. This project isn't affiliated with Anthropic or Vinted.

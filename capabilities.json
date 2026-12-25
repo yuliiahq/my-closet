@@ -1,0 +1,8 @@
+{
+  "db": { "rules": [{ "path": "", "read": "owner", "write": "owner" }] },
+  "assets": {},
+  "sample": { "images": true },
+  "desktop": {},
+  "ui": { "claims": "all" },
+  "mcp": { "servers": [{ "server": "Google Calendar", "tools": ["list_calendars", "list_events"] }] }
+}
