@@ -11,7 +11,7 @@ It is one HTML file that runs as a private [Claude artifact](https://claude.ai).
 - **Three outfits a day** for the weather, with rain by the hour and, if you allow it, today's plans from Google Calendar.
 - **Remix.** Like the skirt but not the top? Tap the top and try the others that go with it.
 - **Make your own outfit.** Tap + on a few pieces, see them together, then save the outfit or say no to it.
-- **Outfit rules** for colours, prints, fabrics and occasions. It learns from what you change.
+- **Outfit rules** for women's and men's clothes: colours, prints, fabrics, fit and occasions, down to belt and shoes. It learns from what you change.
 - **Trips** with a packing list, and outfits only from what you packed.
 - **Keep or sell.** See what you haven't worn and what goes with nothing, and get a listing to paste into Vinted.
 - **Wishlist** that checks a new piece against your closet before you buy it.
@@ -27,7 +27,7 @@ You need a Claude account that can publish artifacts, and Claude Code (in the de
 
    > Publish index.html from this folder as a new private artifact called "My closet", with the capabilities in capabilities.json. Then give me the link.
 
-3. Open the link and allow what it asks for. A short guide asks for your name, your city and what you like to wear. You can try it with example clothes before you photograph your own.
+3. Open the link and allow what it asks for. A short guide asks for your name, your city, your gender (female, male or prefer not to say) and what you like to wear. Gender only chooses the outfit rules, categories and sizes, and how Claude refers to you. You can try it with example clothes before you photograph your own.
 
 ### On your phone
 
@@ -51,7 +51,8 @@ One piece per photo, in daylight, on a plain background. Three tops, two bottoms
 ## Limits
 
 - It has been used mostly by one person, with one closet. Expect rough edges.
-- The outfit rules are written for women's clothes.
+- The men's rules are newer and were tested on a made-up closet, not yet by a real person.
+- One closet per copy. To set it up for someone else, do it in their Claude account, or publish a second copy in yours.
 - Vinted has no way for private sellers to post from another app, so you paste the listing yourself.
 
 ## Licence

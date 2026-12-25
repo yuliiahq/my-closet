@@ -193,6 +193,9 @@ main .rowc .seg{flex:none;width:100%}@media(max-width:620px){.comfy>span{flex-ba
 {
 const CATS = ['Tops','Bottoms','Skirts','Dresses','Outerwear','Shoes','Bags','Accessories','Swimwear','Sleepwear','Lingerie'];
 const PRIVATE = new Set(['Lingerie']); // photos stay blurred until Unhide; never sent to Claude for outfits
+// Whose clothes these are: 'women' (default), 'men' or 'both'. It picks the outfit rules, categories and measurements.
+const wears = () => S.settings.wears==='men'||S.settings.wears==='both' ? S.settings.wears : 'women', menswear = () => wears()==='men';
+const catsNow = () => menswear() ? CATS.filter(c=>!['Skirts','Dresses','Swimwear','Lingerie'].includes(c)||S.items.some(i=>i.category===c)) : CATS;
 const isPrivate = (i) => PRIVATE.has(i?.category);
 const SEASONS = ['Spring','Summer','Fall','Winter'];
 const COLORS = ['Black','White','Cream','Beige','Brown','Grey','Navy','Blue','Green','Red','Pink','Purple','Yellow','Orange','Multicolor'];
@@ -206,7 +209,10 @@ const PRESETS = [
 const home = () => S.settings.home?.place ? S.settings.home : {place:'Home',latitude:null,longitude:null};
 const homeName = () => home().place.split(',')[0];
 const who = () => S.settings.name || 'the wearer';
-const wearerNote = () => S.settings.pronoun&&S.settings.pronoun!=='she' ? `Refer to the wearer as ${S.settings.pronoun==='he'?'he/him':'they/them'}, whatever these instructions say. ` : '';
+// Asked in the first-run guide: female, male or none (prefers not to say). It sets the outfit rules and how Claude refers to the wearer.
+const GENDERS=[['female','Female','women'],['male','Male','men'],['none','Prefer not to say','both']];
+const wearsFor = (g) => (GENDERS.find(([k])=>k===g)||GENDERS[2])[2];
+const wearerNote = () => S.settings.gender==='female' ? '' : `Refer to the wearer as ${S.settings.gender==='male'?'he/him':'they/them'}, whatever these instructions say. `;
 
 const S = {wishes:{}, wishFilter:'all', wishBusy:{}, forecast:{}, trips:{}, tripOpen:null, packMode:'pack', picker:null, suggest:null, taste:{list:[]}, remix:null, style:'', body:{}, view:'today', items:[], wears:{}, settings:{mode:'everyday', trip:null}, weather:{}, shuffle:0,
   loaded:{items:false,wears:false}, busy:{}, draft:null, live:'unknown'};
@@ -361,16 +367,18 @@ function makePicks(w){
   for(const t of tops) for(const b of bottoms) bases.push([t,b]);
   pool.forEach(i=>{ if(i.category==='Dresses') bases.push([i]); });
   const ranked=bases.map(b=>({b, n:scoreLook(b,w)+r()*4})).sort((a,b)=>b.n-a.n); const out=[], used=new Set();
-  const suits={sport:(b)=>b.every(i=>i.occasion==='Sport'), beach:(b)=>b.some(isCover), evening:(b)=>b.every(i=>i.occasion!=='Sport'&&!isCover(i)&&i.category!=='Swimwear')&&Math.max(...b.map(dressy))>=3}, needs=planNeeds();
+  const suits={sport:(b)=>b.every(i=>i.occasion==='Sport'), beach:(b)=>b.some(isCover), evening:(b)=>b.every(i=>i.occasion!=='Sport'&&!isCover(i)&&i.category!=='Swimwear')&&Math.max(...b.map(dressy))>=(menswear()?2.7:3)}, needs=planNeeds();
   const first=needs.map(k=>({k, x:ranked.find(({b})=>suits[k](b))})).filter(f=>f.x), forPlan=new Map(first.map(f=>[f.x.b, plansToday().find(p=>NEEDS.find(([k])=>k===f.k)[1].test(p.title))]));
   for(const pass of [0,1]) for(const {b} of [...first.map(f=>f.x),...ranked]){
     if(out.length>=3) break; const key=b.map(i=>i.id).join('+'); if(out.some(p=>p.key===key)||(!pass&&b.some(i=>used.has(i.id)))) continue;
     if(b.some(i=>i.occasion==='Sport')&&out.some(p=>p.items.some(i=>i.occasion==='Sport'))) continue;
     if(!pass&&b.some(isCover)&&out.some(p=>p.items.some(isCover))) continue; // one beach look is enough
     const extras=[]; const coats=pool.filter(i=>i.category==='Outerwear'); if(needsCoat(w)){ const c=bestOf(coats,b,w,key); if(c) extras.push(c); }
-    const bag=bestOf(pool.filter(i=>i.category==='Bags'),b,w,key+S.shuffle); if(bag) extras.push(bag);
+    else if(menswear()&&w.feelsLikeC<=22&&b.every(i=>i.occasion!=='Sport')){ const lay=bestOf(coats.filter(i=>BLAZER.test(i.name||'')||/overshirt|shacket|bomber|harrington|cardigan|leather|denim jacket/i.test(i.name||'')),b,w,key); if(lay) extras.push(lay); }
+    const bag=menswear()&&!b.some(i=>i.occasion==='Sport')?null:bestOf(pool.filter(i=>i.category==='Bags'),b,w,key+S.shuffle); if(bag) extras.push(bag);
     const items=fixLook([...b,...extras],pool,w); if(!items||rejected(items)) continue;
     b.forEach(i=>used.add(i.id));
+    if(menswear()&&!items.some(i=>partOf(i,items,w)==='belt')){ const bt=bestOf(pool.filter(i=>partOf(i)==='belt'),items,w,key); const sh=items.find(i=>i.category==='Shoes'), smart=b.some(i=>i.category==='Bottoms'&&dressyMen(i)>=2.6); if(bt&&(smart||(sh&&!SNEAK.test(sh.name||'')&&dressyMen(sh)>=2.3))&&!b.some(i=>i.category==='Bottoms'&&SHORTS.test(i.name||''))) items.push(bt); }
     out.push({key, name: b.length===1?b[0].name:`${b[0].name} + ${b[1].name}`, reason:forPlan.get(b)?`For ${forPlan.get(b).title}${forPlan.get(b).from?' at '+forPlan.get(b).from:''}`.slice(0,90):whyLook(items)||reason(w,extras.some(i=>i.category==='Outerwear')), ids:items.map(i=>i.id), items});
   }
   return out;
@@ -485,10 +493,17 @@ const autoCount=(add)=>{ const k='auto-styled'; let v={}; try{ v=JSON.parse(loca
 const mayAutoStyle=()=>{ const d=AI.doc; if(autoCount()>=10) return false; return !(d&&d.day===dayKey()&&d.mode===mode()&&d.at!==AI.wrote&&Date.now()-d.at<10*60e3); };
 function itemsHash(list){ let h=0; const t=list.map(i=>i.id+':'+i.category+':'+(i.seasons||[]).join('')).sort().join('|'); for(let i=0;i<t.length;i++) h=(Math.imul(h,31)+t.charCodeAt(i))|0; return String(h>>>0); }
 function pickPool(w){ return comfyPool(basePool(w)); }
-function basePool(w){ const seasons=seasonsFor(w), t=mode()==='trip'?activeTrip():null, only=t&&(t.itemIds||[]).length?new Set(t.itemIds):null;
+// Menswear has fewer season clues in the category, so the weather decides which pieces are in play.
+function menFits(i, w){ const t=w.feelsLikeC, n=i.name||'', c=i.category, beach=(mode()==='trip'&&t>=22)||planNeeds().includes('beach');
+  if(c==='Bottoms') return /swim|trunks|board ?short/i.test(n)?beach:SHORTS.test(n)?t>=17||i.occasion==='Sport':!(t>=27&&/wool|cord|flannel/i.test(n));
+  if(c==='Tops') return t>=25?!(HOODY.test(n)||/knit|sweater|jumper|turtleneck|roll ?neck|cardigan|flannel|merino|cashmere|wool/i.test(n)):!(t<12&&/linen|short.sleeve|tank/i.test(n));
+  if(c==='Shoes') return SLIDES.test(n)?beach:/sandal|espadrille/i.test(n)?t>=24:LOAFER.test(n)?t>=6:!(t>=27&&BOOT.test(n));
+  if(c==='Outerwear') return !(t>=15&&/puffer|parka|overcoat|wool coat|down/i.test(n)); return true; }
+function basePool(w){ const l=seasonPool(w); if(!menswear()) return l; const f=l.filter(i=>menFits(i,w)); return canDress(f)?f:l; }
+function seasonPool(w){ const seasons=seasonsFor(w), t=mode()==='trip'?activeTrip():null, only=t&&(t.itemIds||[]).length?new Set(t.itemIds):null;
   return S.items.filter(i=>i.status!=='sold' && !isPrivate(i) && (i.occasion!=='Sport'||planNeeds().includes('sport')) && fits(i,seasons) && (!only||only.has(i.id))); } // workout gear only on days with a workout
 function pickSig(w){ let sh=0; const st=S.style+'|'+bodyLine(); for(let i=0;i<st.length;i++) sh=(Math.imul(sh,31)+st.charCodeAt(i))|0;
-  return [dayKey(), mode(), Math.round(w.feelsLikeC/4), w.precipitationChance>=50?'wet':'dry', itemsHash(pickPool(w)), sh>>>0, RULES_V, comfySig()].join('|'); }
+  return [dayKey(), mode(), Math.round(w.feelsLikeC/4), w.precipitationChance>=50?'wet':'dry', itemsHash(pickPool(w)), sh>>>0, RULES_V, comfySig()+(wears()==='women'?'':wears())].join('|'); }
 // Cover-ups: worn over swimwear on the way to the beach.
 const COVER=/cover-?up|kimono|kaftan|sarong|beach dress/i;
 const isCover = (i) => i.category!=='Swimwear' && COVER.test(i.name||'');
@@ -513,7 +528,27 @@ const RULES=[
   ['Weather and plans','Dress for what is in the calendar and the hours it rains: no heels, crochet bag or long dragging hems in the rain, no open shoes when it is wet and cool. Workout clothes only for a workout, and then head to toe.'],
   ['Sets','Pieces that belong to a set look best together.'],
 ];
-const rulesText = () => RULES.map(([t,x])=>`- ${t}: ${x}`).join('\n');
+const RULES_MEN=[
+  ['One base','Exactly one top (shirt, polo, T-shirt or knit) with one pair of trousers or shorts. A jacket, blazer or overshirt goes on top.'],
+  ['One of each','One pair of shoes, one belt, one bag, one pair of sunglasses, one cap. At most one jacket or blazer.'],
+  ['Same level of dressy','Every piece within one step of the others. Suit trousers and dress shoes with a shirt, a polo or a fine knit; chinos with almost anything; joggers and sports shorts only with T-shirts, sweatshirts and sneakers.'],
+  ['Shoes decide','Oxfords and derbies with suit trousers or chinos, never with shorts or joggers. Loafers with trousers, chinos or tailored shorts. Clean plain sneakers with jeans, chinos and casual trousers. Running shoes only for sport. Slides and flip-flops stay at the beach or at home.'],
+  ['Belt and shoes','Leather belt and leather shoes in the same colour family: black with black, brown with brown. Sneakers leave the belt free. No belt with joggers, drawstring or sports shorts.'],
+  ['Shorts','Shorts with a T-shirt, polo or casual shirt and sneakers, loafers or sandals. No blazer, no dress shoes, no boots.'],
+  ['Blazer','A blazer goes over a shirt, polo, fine knit or plain T-shirt, not over a hoodie, a sports top or shorts. No cap with it. Never with trousers in almost the same colour, unless it is the suit’s own pair: a navy blazer wants grey, beige or denim.'],
+  ['Light and dark','Make top and bottom clearly different in lightness, or keep them properly tone on tone. Two almost-matching navies, blacks or greys look like a mistake.'],
+  ['Denim','Denim shirt or jacket with jeans only when one is clearly lighter than the other.'],
+  ['Colours','Build on navy, grey, white, beige, brown, olive, black and denim. Add one colour, usually on top. Burgundy, forest green, rust and light blue are easy ones.'],
+  ['Same colour, wrong shade','Never two different versions of one colour that do not match. Bright colours want plain neutrals around them.'],
+  ['One pattern','One pattern or graphic per outfit; the rest stays plain. A loud T-shirt goes with quiet trousers.'],
+  ['Fit','Balance the shape: a relaxed or oversized top with straight or slim trousers, wide trousers with a fitted or tucked-in top.'],
+  ['Weather and plans','Dress for what is in the calendar and the hours it rains: boots or leather shoes in the rain, no suede, no white canvas. Shorts from about 18 degrees, swim shorts only for the beach, no hoodies or knits in the heat. Workout clothes only for a workout, and then head to toe.'],
+  ['Sets','A suit jacket and its own trousers look best together.'],
+];
+const rulesNow = () => menswear() ? RULES_MEN : wears()==='both' ? [...RULES,...RULES_MEN.filter(([t])=>['Shoes decide','Belt and shoes','Shorts','Blazer','Light and dark'].includes(t))] : RULES;
+const baseText = () => menswear() ? 'Each is one top plus one pair of trousers or shorts.' : 'Each is EITHER one dress (nothing else on top or below) OR one top plus one bottom or skirt, never both.';
+const wearsText = () => menswear() ? 'The clothes are menswear: style them the way a good menswear stylist would, clean and wearable. ' : wears()==='both' ? 'The closet may mix menswear and womenswear; follow the pieces, not assumptions. ' : '';
+const rulesText = () => rulesNow().map(([t,x])=>`- ${t}: ${x}`).join('\n');
 const NEUTRAL=new Set(['Black','White','Cream','Beige','Brown','Grey','Navy','']);
 const PRINT=/print|paisley|mandala|orchid|floral|tie-?dye|gradient|strip|star|leaf|leopard|plaid|check|street style|face/i;
 const WIDE=/wide|barrel|maxi|pleated|baggy|palazzo/i, LOOSE=/boxy|oversized|baggy|kimono|loose|draped/i, SLIM=/crop|fitted|tube|tank|ribbed|strapless|bandeau|bodysuit|corset|bikini|halter/i;
@@ -532,12 +567,22 @@ function partOf(i, items, w){
   if(c==='Bottoms'||c==='Skirts') return 'bottom';
   if(c==='Swimwear') return items && asTop(i,w) && inLook(items).bottom && !inLook(items).top && !items.some(isCover) ? 'top' : 'swim';
   if(c==='Outerwear') return 'jacket'; if(c==='Shoes') return 'shoes'; if(c==='Bags') return 'bag';
-  if(c==='Accessories'){ const n=i.name||''; return /glasses/i.test(n)?'sunglasses':/cap|hat|beanie/i.test(n)?'hat':/towel/i.test(n)?'towel':'accessory'; }
+  if(c==='Accessories'){ const n=i.name||''; return /glasses/i.test(n)?'sunglasses':/cap|hat|beanie/i.test(n)?'hat':/towel/i.test(n)?'towel':/\bbelt\b/i.test(n)?'belt':/\b(bow )?tie\b/i.test(n)?'tie':'accessory'; }
   return 'other';
 }
-const PART_NAME={dress:'Dress',cover:'Cover-up',swim:'Swimwear',top:'Top',layer:'Layer',bottom:'Bottom',jacket:'Jacket',shoes:'Shoes',bag:'Bag',sunglasses:'Sunglasses',hat:'Hat',towel:'Towel',accessory:'Accessory',other:'Piece'};
+const PART_NAME={dress:'Dress',cover:'Cover-up',swim:'Swimwear',top:'Top',layer:'Layer',bottom:'Bottom',jacket:'Jacket',shoes:'Shoes',bag:'Bag',sunglasses:'Sunglasses',hat:'Hat',belt:'Belt',tie:'Tie',towel:'Towel',accessory:'Accessory',other:'Piece'};
 // How dressy a piece is: 1 beach or sport, 2 casual, 3 smart or going out, 4 evening.
+const DRESS_SHOE=/oxford(?! shirt)|derby|derbies|brogue|monk|dress shoe/i, LOAFER=/loafer|moccasin|boat shoe/i, BOOT=/boot/i, BLAZER=/blazer|suit jacket|sport coat|tuxedo|dinner jacket/i, SUIT=/suit|tuxedo|tailored|dress (trousers|pants)|pleated trousers/i, SHORTS=/shorts|trunks/i, LOUNGE=/jogger|sweatpant|track|drawstring|swim|board ?short|trunks|gym|sport|lounge/i, HOODY=/hoodie|sweatshirt|jersey(?! polo)|track ?top/i;
+const isMens=(i)=>menswear()||(wears()==='both'&&(DRESS_SHOE.test(i.name||'')||BLAZER.test(i.name||'')||/\bmen('|’)?s\b/i.test(words(i))));
+function dressyMen(i){ const n=i.name||'', c=i.category;
+  if(c==='Shoes') return SLIDES.test(n)?1:/sandal|espadrille/i.test(n)?1.5:DRESS_SHOE.test(n)?3.7:LOAFER.test(n)?3:/chelsea|chukka|desert|dress boot/i.test(n)?2.8:BOOT.test(n)?2.3:/running|gym|training/i.test(n)?1:2;
+  if(c==='Outerwear') return BLAZER.test(n)?3.5:/overcoat|wool coat|trench|topcoat/i.test(n)?3.3:/overshirt|shacket|bomber|leather|suede|peacoat|harrington/i.test(n)?2.4:/rain|puffer|parka|anorak|fleece|denim|zip/i.test(n)?1.8:2.3;
+  if(c==='Bottoms') return LOUNGE.test(n)?1:SHORTS.test(n)?1.8:/cargo/i.test(n)?1.7:SUIT.test(n)?3.7:/wool|flannel|pleat/i.test(n)?3.3:/chino|cord|trousers|linen/i.test(n)?2.7:/dark|black|raw|indigo/i.test(n)?2.3:2;
+  if(c==='Tops') return i.occasion==='Sport'?1:HOODY.test(n)?1.5:/dress shirt|white shirt|poplin|twill shirt|formal/i.test(n)?3.5:/turtleneck|roll ?neck|merino|cashmere|fine knit/i.test(n)?3:/oxford|button|linen shirt|\bshirt\b/i.test(n)&&!/t-?shirt/i.test(n)?(/flannel|denim|check|hawaii|camp|short/i.test(n)?2.1:2.9):/polo|knit|sweater|jumper|cardigan|henley/i.test(n)?2.5:isPrint(i)?1.6:2;
+  if(c==='Bags') return /brief|leather/i.test(n)?3:/gym|sport|beach/i.test(n)?1:2;
+  const pt=partOf(i); if(pt==='hat') return /beanie/i.test(n)?1.8:1.5; if(pt==='tie') return 3.8; if(pt==='belt') return /woven|canvas|web/i.test(n)?1.8:2.8; return 2; }
 function dressy(i){
+  if(isMens(i)) return dressyMen(i);
   const n=words(i), c=i.category;
   if(c==='Swimwear'||isCover(i)) return 1;
   if(c==='Shoes'){ if(SLIDES.test(i.name||'')) return 1; if(HEELS.test(i.name||'')) return BLOCK.test(i.name||'')?3:4; if(SNEAK.test(i.name||'')) return 2; return 2; }
@@ -617,6 +662,22 @@ async function measureMissing(){ if(measuring||!db) return; measuring=true; try{
 function clash(a,b){
   const pair=(f,g)=>(f(a)&&g(b))||(f(b)&&g(a)), heel=(i)=>i.category==='Shoes'&&HEELS.test(i.name||''), slide=(i)=>i.category==='Shoes'&&SLIDES.test(i.name||'');
   if(neverPair(a,b)) return true;
+  if(isMens(a)||isMens(b)){ const nm=(i)=>i.name||'', shoe=(r)=>(i)=>i.category==='Shoes'&&r.test(nm(i)), shorts=(i)=>i.category==='Bottoms'&&SHORTS.test(nm(i)), lounge=(i)=>i.category==='Bottoms'&&LOUNGE.test(nm(i)), smart=(i)=>i.category==='Bottoms'&&dressyMen(i)>=3.5, blazer=(i)=>i.category==='Outerwear'&&BLAZER.test(nm(i)), sportTop=(i)=>i.category==='Tops'&&(HOODY.test(nm(i))||i.occasion==='Sport'), run=(i)=>i.category==='Shoes'&&(i.occasion==='Sport'||/running|gym|training/i.test(nm(i))), leather=(i)=>i.category==='Shoes'&&!run(i)&&!SNEAK.test(nm(i))&&!SLIDES.test(nm(i))&&!/sandal|canvas|espadrille/i.test(nm(i)), belt=(i)=>partOf(i)==='belt', tie=(i)=>partOf(i)==='tie';
+    const tone=(i)=>{ const h=hueName(i); return h==='black'||/black/i.test(nm(i)+' '+(i.color||''))?'black':/brown|tan|cognac|camel|beige|burgundy/i.test(nm(i)+' '+(i.color||''))||h==='brown'?'brown':''; };
+    if(pair(shoe(DRESS_SHOE),i=>shorts(i)||lounge(i))||pair(shoe(BOOT),shorts)||pair(shoe(LOAFER),lounge)) return true;
+    if(pair(blazer,i=>shorts(i)||lounge(i)||sportTop(i)||partOf(i)==='hat')) return true;
+    if(pair(smart,i=>sportTop(i)||partOf(i)==='hat'||(i.category==='Shoes'&&(run(i)||SLIDES.test(nm(i))||/sandal/i.test(nm(i)))))) return true;
+    if(pair(run,i=>['Tops','Bottoms','Outerwear'].includes(i.category)&&i.occasion!=='Sport')) return true;
+    if(pair(i=>i.category==='Shoes'&&SLIDES.test(nm(i)),i=>(i.category==='Bottoms'&&!shorts(i)&&!lounge(i))||belt(i)||i.category==='Outerwear')) return true;
+    if(pair(shoe(/sandal|espadrille/i),(i)=>i.category==='Outerwear'||(i.category==='Tops'&&HOODY.test(nm(i))))) return true;
+    if(pair(belt,lounge)||pair(belt,i=>leather(i)&&tone(i)&&tone(a)&&tone(b)&&tone(a)!==tone(b))) return true;
+    if(pair(tie,i=>(i.category==='Tops'&&!(/shirt/i.test(nm(i))&&!/t-?shirt|polo|sweat/i.test(nm(i))))||shorts(i)||lounge(i)||(i.category==='Shoes'&&dressyMen(i)<2.5))) return true;
+    if(pair(i=>['Tops','Outerwear'].includes(i.category)&&isDenim(i),i=>i.category==='Bottoms'&&isDenim(i))&&Math.abs(mainShade(a)[0]-mainShade(b)[0])<18) return true;
+    const cl=(i)=>['Tops','Bottoms','Outerwear'].includes(i.category); if(cl(a)&&cl(b)&&Math.abs(dressyMen(a)-dressyMen(b))>1.5) return true;
+    if(pair((i)=>i.category==='Tops'&&HOODY.test(nm(i)),(i)=>i.category==='Bottoms'&&dressyMen(i)>=3)) return true;
+    if(pair(blazer,(i)=>i.category==='Bottoms')&&!areSet(a,b)&&!isDenim(a)&&!isDenim(b)&&hueName(a)===hueName(b)&&Math.abs(mainShade(a)[0]-mainShade(b)[0])<15) return true;
+    if(pair((i)=>i.category==='Shoes',(i)=>i.category==='Bottoms')&&Math.abs(dressyMen(a)-dressyMen(b))>1.75) return true;
+    if(menswear()&&!['Dresses','Skirts','Swimwear'].includes(a.category)&&!['Dresses','Skirts','Swimwear'].includes(b.category)){ const g=(i)=>cl(i); return !!((g(a)&&g(b)&&shadeMismatch(a,b)&&!areSet(a,b))||pair(i=>g(i)&&i.occasion==='Sport',i=>(g(i)&&i.occasion!=='Sport')||(i.category==='Shoes'&&!run(i)))); } }
   const garment=(i)=>!['Shoes','Bags','Accessories'].includes(i.category); if(garment(a)&&garment(b)&&shadeMismatch(a,b)) return true;
   const beachy=(i)=>i.category==='Swimwear'&&!i._top||isCover(i), evening=(i)=>CORE.includes(partOf(i))&&dressy(i)>=3, eveBag=(i)=>i.category==='Bags'&&dressy(i)>=3, beachBag=(i)=>i.category==='Bags'&&dressy(i)===1, hat=(i)=>partOf(i)==='hat';
   if(pair(heel,beachy)||pair(heel,i=>i.category==='Bottoms'&&dressy(i)===1)) return true;
@@ -642,6 +703,7 @@ function scoreLook(items, w){
   // shoes, bag and accessories: neutral, or an echo of a colour that is already in the look
   for(const x of items.filter(i=>['Shoes','Bags','Accessories'].includes(i.category))) if(!isNeutral(x)) n+= core.some(c=>palOf(c).some(q=>dE(q,mainShade(x))<=22)) ? 1 : core.some(c=>shadeMismatch({...x,name:''},c)) ? -2 : -1;
   if(top&&bottom){ const wide=WIDE.test(words(bottom)), slim=SLIM.test(words(top)), loose=LOOSE.test(words(top)); if(wide&&slim) n+=1.5; if(wide&&loose) n-=2; if(!wide&&loose&&/short|mini/i.test(bottom.name||'')) n+=1; }
+  if(top&&bottom&&(isMens(top)||isMens(bottom))){ const d=Math.abs(mainShade(top)[0]-mainShade(bottom)[0]), same=hueName(top)===hueName(bottom); if(!areSet(top,bottom)){ if(d>=25) n+=1.5; else if(d<12&&same) n-=2; else if(d<8) n-=1; if(mainShade(top)[0]>mainShade(bottom)[0]) n+=.5; } const bl=items.find(i=>i.category==='Outerwear'); if(bl){ if(areSet(bl,bottom)) n+=1.5; else if(!isDenim(bl)&&hueName(bl)===hueName(bottom)&&hueName(bl)!=='black'&&Math.abs(mainShade(bl)[0]-mainShade(bottom)[0])<12) n-=2.5; else if(/suit/i.test(bl.name||'')) n-=1; } const sh=items.find(i=>i.category==='Shoes'); if(sh) n-=Math.max(0,Math.abs(dressyMen(sh)-dressyMen(bottom))-.8); if(sh&&rainInfo(w).wet){ if(/suede|canvas|white/i.test(words(sh))) n-=2; if(BOOT.test(sh.name||'')) n+=1; } }
   const lv=core.map(dressy), shoe=items.find(i=>i.category==='Shoes'), bag=items.find(i=>i.category==='Bags');
   const mean=lv.length?lv.reduce((a,b)=>a+b,0)/lv.length:2; if(lv.length>1) n-=Math.max(0,Math.max(...lv)-Math.min(...lv)-1)*1.5;
   for(const x of [shoe,bag]) if(x) n-=Math.abs(dressy(x)-mean)*.8;
@@ -677,7 +739,7 @@ function fixLook(list, pool, w, keep=new Set(), avoid=new Set()){
   if(clashes(markTop(core,w))&&core.some(i=>!keep.has(i.id))) return null;
   const out=[...core]; const beach=core.some(i=>isCover(i)||(i.category==='Swimwear'&&partOf(i,core,w)==='swim'));
   const jacket=items.find(i=>i.category==='Outerwear'); if(jacket&&(keep.has(jacket.id)||w.feelsLikeC<24)) out.push(jacket);
-  for(const p of ['shoes','bag','sunglasses','hat','accessory','towel']){
+  for(const p of ['shoes','belt','tie','bag','sunglasses','hat','accessory','towel']){
     let x=first(p); if(p==='towel'&&!beach&&!keep.has(x?.id)) x=null;
     const need=p==='shoes'||(p==='bag'&&(x||beach));
     if(x&&!keep.has(x.id)&&clashes(markTop([...out,x],w))>clashes(markTop(out,w))) x=null;
@@ -724,7 +786,7 @@ async function styleWithClaude(w, fresh){
   if(!fresh) autoCount(true);
   AI.inFlight=sig; render();
   try{
-    const ask=`You are an expert personal stylist with a trained eye for colour, proportion and fabric, choosing today's outfits for ${who()} from her own closet. ${wearerNote()}She lives in ${home().place}. Each piece lists its real measured shade and its fabric: judge the colours by those, not by the name.
+    const ask=`You are an expert personal stylist with a trained eye for colour, proportion and fabric, choosing today's outfits for ${who()} from her own closet. ${wearerNote()}She lives in ${home().place}. ${wearsText()}Each piece lists its real measured shade and its fabric: judge the colours by those, not by the name.
 Her style, in her own notes: ${S.style.trim()||'comfortable and put-together'}${bodyLine()?`\nHer measurements: ${bodyLine()}. Use them to favour cuts, rises and lengths that flatter her proportions; never comment on her body in the names or reasons.`:''}
 Weather${mode()==='trip'?' at her trip destination':''}: ${w.temperatureC}°C, feels like ${w.feelsLikeC}°C, high ${w.highC}°C, ${w.precipitationChance}% chance of rain, ${w.summary}.
 ${dayBrief(w)}
@@ -733,7 +795,7 @@ The rules every outfit must follow:
 ${rulesText()}
 ${comfyText()}${tasteText()?'What she taught you by changing earlier looks (follow the pattern, newest first):\n'+tasteText()+'\n':''}Worn in the last few days (avoid repeating these if you can): ${JSON.stringify([...new Set(recent)])}
 ${previous.length?'She asked for new ideas, so do not repeat these looks: '+JSON.stringify(previous):''}
-Choose 3 different outfits using ONLY the ids above. Each is EITHER one dress (nothing else on top or below) OR one top plus one bottom or skirt, never both. Add shoes, a coat or jacket when it feels below 14°C or rain is likely, and a bag that suits. Do not use the same top, dress or swimsuit in two looks if she has others that fit. Check every look against the rules before you answer. Make the colours work together. ${plansToday().length?'Dress her for her real day: cover the plans that need a different outfit first (a dinner, a workout, the beach, a meeting), name the plan in the reason, and use any looks left for the time around them. Online calls only need a nice top.':'Give the three looks different moods (for example easy day, work, going out).'}${rainInfo(w).wet?' Rain is coming: shoes and bag that can get wet, nothing long that drags, a jacket if it is cool, and say it in one reason.':''}
+Choose 3 different outfits using ONLY the ids above. ${baseText()} Add shoes, a coat or jacket when it feels below 14°C or rain is likely, and a bag that suits. Do not use the same top, dress or swimsuit in two looks if she has others that fit. Check every look against the rules before you answer. Make the colours work together. ${plansToday().length?'Dress her for her real day: cover the plans that need a different outfit first (a dinner, a workout, the beach, a meeting), name the plan in the reason, and use any looks left for the time around them. Online calls only need a nice top.':'Give the three looks different moods (for example easy day, work, going out).'}${rainInfo(w).wet?' Rain is coming: shoes and bag that can get wet, nothing long that drags, a jacket if it is cool, and say it in one reason.':''}
 Reply with JSON only: {"picks":[{"name": short plain look name, max 4 words, "reason": one short line on why it works today, max 70 characters, "itemIds": [ids]}]}`;
     const v=await sample.json(ask, {modelTier:'default'});
     const picks=Array.isArray(v?.picks)?v.picks.slice(0,3).map(p=>({name:String(p?.name||''), reason:String(p?.reason||''), itemIds:Array.isArray(p?.itemIds)?p.itemIds.filter(x=>typeof x==='string').slice(0,8):[]})):[];
@@ -753,7 +815,7 @@ Reply with JSON only: {"picks":[{"name": short plain look name, max 4 words, "re
 /* ---------- own outfits: pick pieces, see them together, keep or reject ----------
    looks/<id> = {name, itemIds, status: saved | no, at}. "no" looks are never suggested again. */
 S.looks={}; S.build=(()=>{ try{ const l=JSON.parse(localStorage.getItem('build')||'[]'); return Array.isArray(l)?l.filter(x=>typeof x==='string').slice(0,10):[]; }catch{ return []; } })();
-const ORDER=['dress','top','layer','swim','cover','bottom','jacket','shoes','bag','sunglasses','hat','accessory','towel','other'];
+const ORDER=['dress','top','layer','swim','cover','bottom','jacket','shoes','belt','tie','bag','sunglasses','hat','accessory','towel','other'];
 const inOrder=(l,w)=>[...l].sort((a,b)=>ORDER.indexOf(partOf(a,l,w))-ORDER.indexOf(partOf(b,l,w)));
 const coreKey=(l)=>l.filter(i=>['Tops','Bottoms','Skirts','Dresses','Swimwear'].includes(i.category)).map(i=>i.id).sort().join('+');
 const itemsOf=(k)=>(k.itemIds||[]).map(byId).filter(Boolean);
@@ -766,7 +828,7 @@ function altsFor(items, part, old, pool, w){ const others=items.filter(i=>i!==ol
   const is=(x)=>part==='top'?(x.category==='Tops'&&!SHEER.test(words(x)))||asTop(x,w):part==='swim'?x.category==='Swimwear'&&(!old||half(x)===half(old)):partOf(x)===part;
   const good=[], rest=[]; for(const x of pool){ if(have.has(x.id)||isPrivate(x)||!is(x)) continue; const l=old?items.map(i=>i===old?x:i):[...items,x]; (clashes(markTop(l,w))>base||(CORE.includes(part)&&rejected(l))?rest:good).push({x,n:scoreLook(l,w)}); }
   const by=(a,b)=>b.n-a.n; return {good:good.sort(by).map(m=>m.x), rest:rest.sort(by).map(m=>m.x)}; }
-const PLURAL={dress:'dresses',cover:'cover-ups',swim:'swimwear',top:'tops',layer:'layers',bottom:'bottoms',jacket:'jackets',shoes:'shoes',bag:'bags',sunglasses:'sunglasses',hat:'hats and caps',accessory:'accessories',towel:'towels',other:'pieces'};
+const PLURAL={dress:'dresses',cover:'cover-ups',swim:'swimwear',top:'tops',layer:'layers',bottom:'bottoms',jacket:'jackets',shoes:'shoes',bag:'bags',sunglasses:'sunglasses',hat:'hats and caps',belt:'belts',tie:'ties',accessory:'accessories',towel:'towels',other:'pieces'};
 function strip(alts, act, extra, all){ const l=all?[...alts.good,...alts.rest]:alts.good; if(!l.length&&!alts.rest.length) return '<p class="note">Nothing else in your closet for this right now.</p>';
   return `<div class="strip">${l.map(x=>`<button type="button" data-act="${act}" data-id="${esc(x.id)}" ${extra} aria-label="Try ${esc(x.name)}">${tile(x)}<span>${esc(x.name)}</span></button>`).join('')}${!all&&alts.rest.length?`<button type="button" class="more" data-act="strip-all" ${extra}>${l.length?`Show ${alts.rest.length} that match less`:`No good match. Show all ${alts.rest.length}`}</button>`:''}</div>`; }
 // What works and what doesn't, in words.
@@ -778,6 +840,7 @@ function checkLook(items, w){ const bad=[], parts=items.map(i=>partOf(i,items,w)
   const pr=items.filter(i=>!['Shoes','Bags','Accessories'].includes(i.category)&&isPrint(i)); if(pr.length>1&&!areSet(pr[0],pr[1])&&!(family(pr[0])&&family(pr[0])===family(pr[1]))) bad.push('Two different prints compete with each other.');
   if(comfyOn()&&items.some(i=>skipToday(i))) bad.push('Not for today: it breaks one of your comfort rules. Fine to save for later.');
   const need=[]; if(!n('dress')&&!(n('swim')&&n('cover'))){ if(!n('bottom')) need.push('bottom'); if(!n('top')&&!n('swim')) need.push('top'); } if(!n('shoes')) need.push('shoes'); if(!n('bag')) need.push('bag');
+  if(menswear()){ const k=need.indexOf('bag'); if(k>=0) need.splice(k,1); }
   return {bad:[...new Set(bad)], need}; }
 const buildItems=()=>S.build.map(byId).filter(i=>i&&i.status!=='sold'&&!isPrivate(i));
 function saveBuild(){ try{ localStorage.setItem('build',JSON.stringify(S.build)); }catch{} drawTray(); document.querySelectorAll('.plus').forEach(b=>{ const on=S.build.includes(b.dataset.id); b.setAttribute('aria-pressed',on); b.textContent=on?'✓':'+'; }); }
@@ -819,7 +882,7 @@ function drawRemix(){
       <div class="parts-grid">${R.items.map(i=>{ const sw=R.swap.has(i.id); return `<button class="part ${sw?'swap':''}" type="button" data-act="remix-part" data-id="${esc(i.id)}" aria-pressed="${sw}" ${R.busy?'disabled':''} aria-label="${esc(PART_NAME[partOf(i,R.items,w)])}: ${esc(i.name)}. ${sw?'Will change':'Stays'}">
         ${tile(i)}<span class="mono">${esc(PART_NAME[partOf(i,R.items,w)])}</span><span class="tag">${sw?'↻ Change':'✓ Keep'}</span></button>`; }).join('')}</div>
       ${R.items===R.orig?others:''}
-      ${R.busy||R.swap.size?'':(()=>{ const add=['jacket','bag','sunglasses','hat','accessory'].filter(x=>!R.items.some(i=>partOf(i,R.items,w)===x)&&(x!=='jacket'||w.feelsLikeC<24)).flatMap(x=>altsFor(R.items,x,null,pickPool(w),w).good.slice(0,4)); return add.length?`<strong>Add something</strong>${strip({good:add,rest:[]},'remix-try','data-old=""')}`:''; })()}
+      ${R.busy||R.swap.size?'':(()=>{ const add=['jacket','belt','bag','sunglasses','hat','accessory'].filter(x=>!R.items.some(i=>partOf(i,R.items,w)===x)&&(x!=='jacket'||w.feelsLikeC<24)).flatMap(x=>altsFor(R.items,x,null,pickPool(w),w).good.slice(0,4)); return add.length?`<strong>Add something</strong>${strip({good:add,rest:[]},'remix-try','data-old=""')}`:''; })()}
       ${sample?`<div class="list"><strong>Or tell me what you like and what to change</strong>
       <div class="chips">${WISHES.map(c=>`<button class="chip" type="button" data-act="remix-chip" data-v="${esc(c)}" aria-pressed="${R.chips.has(c)}" ${R.busy?'disabled':''}>${c}</button>`).join('')}</div>
       <div style="display:flex;gap:8px"><input id="rx-note" type="text" maxlength="200" enterkeyhint="done" autocomplete="off" placeholder="“I love the skirt, show me a darker top”" value="${esc(R.note)}" ${R.busy?'disabled':''} aria-label="What should be different"><button class="btn" id="rx-go" type="button" data-act="remix-go" ${R.busy||!asks?'disabled':''}>Go</button></div></div>`:''}
@@ -854,7 +917,7 @@ async function runRemix(){
   R.busy=true; R.error=''; drawRemix(); let next=null, name='', why='';
   if(sample){ try{
     const fixed=swap.size>0; // no piece tapped, only words: Claude decides what to change
-    const v=await sample.json(`You are the personal stylist of ${who()}, an expert in colour, proportion and fabric. ${wearerNote()} Judge colours by each piece's measured shade. She likes part of this outfit and wants the rest changed.
+    const v=await sample.json(`You are the personal stylist of ${who()}, an expert in colour, proportion and fabric. ${wearerNote()} Judge colours by each piece's measured shade. ${wearsText()}She likes part of this outfit and wants the rest changed.
 Her style, in her own notes: ${S.style.trim()||'comfortable and put-together'}
 Weather${mode()==='trip'?' at her trip destination':''}: ${w.temperatureC}°C, feels like ${w.feelsLikeC}°C, ${w.precipitationChance}% chance of rain.
 ${dayBrief(w)}
@@ -867,7 +930,7 @@ Her pieces (JSON): ${JSON.stringify(pool.map(i=>({id:i.id,name:i.name,category:i
 The rules every outfit must follow:
 ${rulesText()}
 ${comfyText()}${tasteText()?'What she taught you before:\n'+tasteText():''}
-Give the complete new outfit: the kept ids plus the replacements, one replacement per replaced piece (leave a bag, hat or accessory out only if she asked for that; a replaced dress may become a top plus a bottom and the other way round). Use ONLY ids from the list.
+Give the complete new outfit: the kept ids plus the replacements, one replacement per replaced piece (leave a bag, hat or accessory out only if she asked for that${menswear()?'':'; a replaced dress may become a top plus a bottom and the other way round'}). Use ONLY ids from the list.
 Reply with JSON only: {"name": short plain look name, max 4 words, "reason": why the new piece works with what she kept, max 70 characters, "itemIds": [ids]}`,{modelTier:'default'});
     const ids=[...new Set((Array.isArray(v?.itemIds)?v.itemIds:[]).filter(x=>typeof x==='string'))].filter(id=>!swap.has(id)), all=[...new Set([...(fixed?keepItems.map(i=>i.id):[]),...ids])].map(id=>pool.find(i=>i.id===id)).filter(Boolean);
     const keep=new Set(fixed?keepItems.map(i=>i.id):[]), f=fixLook(all,pool,w,keep,swap);
@@ -930,40 +993,42 @@ function inSeasonNow(){ const w=currentWeather(); if(w) return seasonsFor(w); co
 /* ---------- first run ----------
    Three short steps, shown until settings/main has setup:true. Example clothes can be tried first and removed later. */
 const STYLES=['Casual and easy','Classic and polished','Minimal','Feminine','Sporty','Colourful','Vintage','Streetwear'];
+const EXAMPLES_MEN=[['White tee','Tops','White','#f6f5f1','tee'],['Navy polo','Tops','Navy','#27324d','tee'],['Light blue oxford shirt','Tops','Blue','#a9c3de','coat'],['Burgundy merino knit','Tops','Red','#6b2737','coat'],['Dark blue jeans','Bottoms','Blue','#34486a','trousers'],['Beige chinos','Bottoms','Beige','#cdb892','trousers'],['Grey wool trousers','Bottoms','Grey','#6d7078','trousers'],['White sneakers','Shoes','White','#efeeea','shoe'],['Brown derbies','Shoes','Brown','#5a3a28','shoe'],['Olive overshirt','Outerwear','Green','#5d6343','coat'],['Navy overcoat','Outerwear','Navy','#232c42','coat'],['Brown leather belt','Accessories','Brown','#5a3a28','belt']];
 const EXAMPLES=[['White tee','Tops','White','#f6f5f1','tee'],['Navy striped top','Tops','Navy','#27324d','tee'],['Black tank','Tops','Black','#1c1b1d','tank'],['Blue jeans','Bottoms','Blue','#5d7fa8','trousers'],['Black trousers','Bottoms','Black','#232226','trousers'],['Camel midi skirt','Skirts','Beige','#c19a6b','skirt'],['Green dress','Dresses','Green','#4f6b4c','dress'],['White sneakers','Shoes','White','#efeeea','shoe'],['Brown loafers','Shoes','Brown','#6e4a33','shoe'],['Tan shoulder bag','Bags','Beige','#b98a5a','bag'],['Trench coat','Outerwear','Beige','#cdb48c','coat']];
-const ART={tee:'M30 20 42 14Q50 22 58 14L70 20 86 36 75 46 68 40V86H32V40L25 46 14 36Z',tank:'M34 14H42Q50 34 58 14H66Q64 36 72 42V86H28V42Q36 36 34 14Z',trousers:'M32 12H68L74 88H56L50 38 44 88H26Z',skirt:'M36 16H64L80 82H20Z',dress:'M36 10H43Q50 22 57 10H64L62 40 80 88H20L38 40Z',shoe:'M14 58Q30 58 40 40L54 46Q62 60 86 62V74H14Z',bag:'M22 46H78L84 84H16ZM34 46Q34 18 50 18T66 46H60Q60 24 50 24T40 46Z',coat:'M34 12H66L84 30 78 60 70 54 72 90H28L30 54 22 60 16 30Z'};
+const ART={belt:'M8 44H70V40H88V60H70V56H8ZM74 45V55H83V45Z',tee:'M30 20 42 14Q50 22 58 14L70 20 86 36 75 46 68 40V86H32V40L25 46 14 36Z',tank:'M34 14H42Q50 34 58 14H66Q64 36 72 42V86H28V42Q36 36 34 14Z',trousers:'M32 12H68L74 88H56L50 38 44 88H26Z',skirt:'M36 16H64L80 82H20Z',dress:'M36 10H43Q50 22 57 10H64L62 40 80 88H20L38 40Z',shoe:'M14 58Q30 58 40 40L54 46Q62 60 86 62V74H14Z',bag:'M22 46H78L84 84H16ZM34 46Q34 18 50 18T66 46H60Q60 24 50 24T40 46Z',coat:'M34 12H66L84 30 78 60 70 54 72 90H28L30 54 22 60 16 30Z'};
 const artSvg=(it)=>`<svg viewBox="0 0 100 100" role="img" aria-label="${esc(it.name)}" style="width:86%;height:86%"><path d="${ART[it.art]||ART.tee}" fill="${esc(it.artColor)}" stroke="rgb(20 17 15/.25)" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
 const examples=()=>S.items.filter(i=>i.example), ownItems=()=>S.items.filter(i=>!i.example&&i.status!=='sold');
-async function addExamples(){ for(const [name,category,color,artColor,art] of EXAMPLES) await db.doc('items/example-'+name.toLowerCase().replace(/ /g,'-')).set({name,category,color,art,artColor,example:true,seasons:[],occasion:'Casual',notes:'',status:'owned',createdAt:Date.now()}); }
+async function addExamples(){ const l=menswear()?EXAMPLES_MEN:wears()==='both'?EXAMPLES.filter(x=>!['Skirts','Dresses'].includes(x[1])):EXAMPLES; for(const [name,category,color,artColor,art] of l) await db.doc('items/example-'+name.toLowerCase().replace(/ /g,'-')).set({name,category,color,art,artColor,example:true,seasons:[],occasion:'Casual',notes:'',status:'owned',createdAt:Date.now()}); }
 async function removeExamples(){ for(const i of examples()) await db.doc('items/'+i.id).delete(); }
 const needsSetup=()=>S.loaded.main&&!S.settings.setup;
 const box='style="font-size:16px;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:14px;padding:12px 14px;min-height:48px;width:100%"';
 function vSetup(){ const n=S.step||1, d=S.setup||(S.setup={styles:new Set()});
   const head=(t,p)=>`<span class="mono label">STEP ${n} OF 3</span><h1 style="font-size:clamp(30px,7vw,44px)">${t}</h1><p style="margin:0">${p}</p>`;
   const body=n===1?`${head('Let’s set up your closet','It takes about a minute. Everything stays private to your Claude account.')}
-      <label class="fld">What should I call you?<input id="su-name" name="name" maxlength="30" autocomplete="given-name" value="${esc(d.name)}" ${box}></label>
-      <label class="fld">Which city do you live in?<input id="su-city" name="city" required maxlength="80" placeholder="Lisbon, Portugal" value="${esc(d.city)}" ${box}><span class="note">For the weather. You can switch to a trip any time.</span></label>
+      <label class="fld">Whose closet is this?<input id="su-name" name="name" maxlength="30" autocomplete="given-name" placeholder="First name" value="${esc(d.name)}" ${box}></label>
+      <label class="fld">Home city<input id="su-city" name="city" required maxlength="80" placeholder="Lisbon, Portugal" value="${esc(d.city)}" ${box}><span class="note">For the weather. You can switch to a trip any time.</span></label>
+      <div class="fld" role="radiogroup" aria-label="Gender">Gender<div class="chips">${GENDERS.map(([k,l])=>`<button class="chip" style="min-height:44px" type="button" role="radio" data-act="su-gender" data-v="${k}" aria-checked="${d.gender===k}" aria-pressed="${d.gender===k}">${l}</button>`).join('')}</div><span class="note" id="su-gender-note">${d.askGender?'<strong role="alert">Please pick one. </strong>':''}This chooses the outfit rules, categories and sizes. If you’d rather not say, you get all of them.</span></div>
       <div class="fld">Pick your colours${lookPicker()}</div>`
     :n===2?`${head('What do you like to wear?','Pick a few, add your own words, or skip it. You can change it later under My style.')}
-      <div class="chips">${STYLES.map(x=>`<button class="chip" style="min-height:44px" type="button" data-act="su-style" data-v="${x}" aria-pressed="${d.styles.has(x)}">${x}</button>`).join('')}</div>
+      <div class="chips">${STYLES.filter(x=>!(menswear()&&x==='Feminine')).map(x=>`<button class="chip" style="min-height:44px" type="button" data-act="su-style" data-v="${x}" aria-pressed="${d.styles.has(x)}">${x}</button>`).join('')}</div>
       <label class="fld">In your own words<textarea id="su-words" name="words" rows="3" maxlength="1000" placeholder="I love wide trousers and never wear yellow" ${box}>${esc(d.words)}</textarea></label>
-      <label class="fld">How should Claude refer to you?<select id="su-pronoun" name="pronoun" ${box}>${[['she','She'],['they','They'],['he','He']].map(([v,l])=>`<option value="${v}" ${d.pronoun===v?'selected':''}>${l}</option>`).join('')}</select></label>
-      <label class="switch"><input id="su-cycle" type="checkbox" name="cycle" ${d.cycle?'checked':''}><span><strong>Add a period calendar</strong><span class="note">Suggests darker, comfier outfits on those days. Optional.</span></span></label>`
+      ${menswear()?'':`<label class="switch"><input id="su-cycle" type="checkbox" name="cycle" ${d.cycle?'checked':''}><span><strong>Add a period calendar</strong><span class="note">Suggests darker, comfier outfits on those days. Optional.</span></span></label>`}`
     :`${head('Add your first clothes','One piece per photo. On the bed or the floor is fine. Claude names and tags each one.')}
-      <div class="need">${[['Tops',3],['Bottoms or skirts',2],['Shoes',1]].map(([t,k])=>{ const c=ownItems().filter(i=>t==='Tops'?i.category==='Tops':t==='Shoes'?i.category==='Shoes':['Bottoms','Skirts'].includes(i.category)).length; return `<div class="rowc"><span class="meta"><strong>${c>=k?'✓ ':''}${t}</strong><span class="note">${Math.min(c,k)} of ${k}</span></span></div>`; }).join('')}</div>
+      <div class="need">${[['Tops',3],[menswear()?'Bottoms':'Bottoms or skirts',2],['Shoes',1]].map(([t,k])=>{ const c=ownItems().filter(i=>t==='Tops'?i.category==='Tops':t==='Shoes'?i.category==='Shoes':['Bottoms','Skirts'].includes(i.category)).length; return `<div class="rowc"><span class="meta"><strong>${c>=k?'✓ ':''}${t}</strong><span class="note">${Math.min(c,k)} of ${k}</span></span></div>`; }).join('')}</div>
       <div class="actions" style="justify-content:flex-start"><button class="btn" type="button" data-act="add" ${assets?'':'disabled'}>+ Add photos</button><button class="btn ghost" type="button" data-act="su-examples">${examples().length?'Example clothes added ✓':'Try it with example clothes'}</button></div>
-      ${Object.keys(S.busy).length?'<p class="note" role="status">Adding your photos…</p>':''}<p class="note">Daylight and a plain background give the best pictures. A dress counts as a whole outfit.</p>`;
+      ${Object.keys(S.busy).length?'<p class="note" role="status">Adding your photos…</p>':''}<p class="note">Daylight and a plain background give the best pictures.${menswear()?'':' A dress counts as a whole outfit.'}</p>`;
   return `<form data-form="setup" class="setup">${body}<div class="actions" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="submit">${n===3?(S.items.length?'Open my closet':'Do this later'):'Next'}</button>${n>1?'<button class="btn ghost" type="button" data-act="su-back">Back</button>':''}</div></form>`; }
-function keepSetup(){ const d=S.setup, f=$('form[data-form=setup]'); if(!d||!f) return; const v=new FormData(f); for(const k of ['name','city','words','pronoun']) if(v.has(k)) d[k]=String(v.get(k)).trim(); if(f.elements.cycle) d.cycle=f.elements.cycle.checked; }
-async function nextSetup(){ keepSetup(); const d=S.setup, n=S.step||1;
+function keepSetup(){ const d=S.setup, f=$('form[data-form=setup]'); if(!d||!f) return; const v=new FormData(f); for(const k of ['name','city','words']) if(v.has(k)) d[k]=String(v.get(k)).trim(); if(f.elements.cycle) d.cycle=f.elements.cycle.checked; }
+async function nextSetup(){ keepSetup(); const d=S.setup, n=S.step||1; if(n===1&&!d.gender){ d.askGender=true; render(); $('[data-act=su-gender]')?.focus(); return; }
   if(n<3){ S.step=n+1; document.activeElement?.blur(); render(); scrollTo(0,0); return; }
   const words=[[...d.styles].join(', '),d.words].filter(Boolean).join('. '); if(words&&!S.style) await db.doc('settings/style').set({text:words, at:Date.now()});
-  await db.doc('settings/main').set({...S.settings, name:(d.name||'').slice(0,30), home:{place:(d.city||'Home').slice(0,80),latitude:null,longitude:null}, pronoun:d.pronoun||'she', cycle:!!d.cycle, setup:true}); location.hash='today'; }
+  await db.doc('settings/main').set({...S.settings, name:(d.name||'').slice(0,30), home:{place:(d.city||'Home').slice(0,80),latitude:null,longitude:null}, gender:d.gender, wears:wearsFor(d.gender), cycle:!!d.cycle&&d.gender!=='male', setup:true}); location.hash='today'; }
 const vExampleNote=()=>examples().length?`<div class="comfy"><span>You’re looking at example clothes. Add your own when you’re ready.</span><button class="link" type="button" data-act="add">Add photos</button><button class="link" type="button" data-act="su-clear">Remove examples</button></div>`:'';
 function vAbout(){ const c=(S.settings.skipCalendars||[]).join(', '); return `<form data-form="about" class="list" style="margin-top:12px"><span class="mono label">ABOUT ME</span>
   <label class="fld">Name<input name="name" maxlength="30" value="${esc(S.settings.name)}" ${box}></label><label class="fld">Home city<input name="city" maxlength="80" value="${esc(S.settings.home?.place)}" ${box}></label>
+  <label class="fld">Gender<select name="gender" ${box}>${GENDERS.map(([k,l])=>`<option value="${k}" ${(S.settings.gender||'none')===k?'selected':''}>${l}</option>`).join('')}</select><span class="note">Chooses the outfit rules, categories and sizes.</span></label>
   <label class="fld">Calendars to leave out<input name="skip" maxlength="300" value="${esc(c)}" placeholder="work.com, team@company.com" ${box}><span class="note">Any calendar whose address contains one of these is never read.</span></label>
-  <label class="switch"><input type="checkbox" name="cycle" ${S.settings.cycle?'checked':''}><span><strong>Period calendar</strong><span class="note">Shows My cycle in the menu.</span></span></label>
+  ${menswear()?'':`<label class="switch"><input type="checkbox" name="cycle" ${S.settings.cycle?'checked':''}><span><strong>Period calendar</strong><span class="note">Shows My cycle in the menu.</span></span></label>`}
   <div><button class="btn" type="submit">Save</button></div></form>`; }
 
 /* ---------- keep or sell ----------
@@ -1052,7 +1117,7 @@ const bottomLength = (i) => i.length==='short'||i.length==='long' ? i.length : (
 // Phone: a menu bar at the bottom; the less used pages sit under More.
 const ic=(d)=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const TAB_ICON={today:ic('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>'),closet:ic('<path d="M12 9V8a2 2 0 1 0-2-2"/><path d="M12 9 3.5 15.4A1.5 1.5 0 0 0 4.4 18h15.2a1.5 1.5 0 0 0 .9-2.6Z"/>'),trips:ic('<rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M9 12v4M15 12v4"/>'),wishlist:ic('<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/>'),more:ic('<path d="M4 7h16M4 12h16M4 17h16"/>')};
-const cycleShown=()=>!!S.settings.cycle||S.cycle.days.length>0||S.cycle.expected.length>0;
+const cycleShown=()=>!menswear()&&(!!S.settings.cycle||S.cycle.days.length>0||S.cycle.expected.length>0);
 const MORE=[['looks','My outfits'],['cycle','My cycle'],['style','My style and outfit rules'],['history','History: what I wore'],['sell','Keep or sell']];
 function openMore(){ $('#layer').innerHTML=`<div class="overlay remix-wrap" data-act="close"><div class="remix" role="dialog" aria-modal="true" aria-label="More"><div class="remix-head"><h2>More</h2><button class="btn ghost small" type="button" data-act="close" aria-label="Close">✕</button></div><div class="remix-body">${MORE.filter(([v])=>v!=='cycle'||cycleShown()).map(([v,l])=>`<a class="more-link" href="#${v}">${l}</a>`).join('')}</div></div></div>`; }
 function renderSide(){
@@ -1115,7 +1180,7 @@ function vToday(){
   const pickHtml = !S.items.length
     ? `<div class="empty"><h2>Add a few pieces first</h2><p>Snap your clothes, even messy photos on the bed are fine. Claude names and tags each one, then picks outfits from them every day.</p><button class="btn" data-act="add">Add photos</button></div>`
     : !w ? '<div class="empty"><p>Set today’s weather above and your three looks appear here.</p></div>'
-    : !picks.length ? `<div class="empty"><h2>Not enough for a full look yet</h2><p>For ${esc(w.temperatureC)}° I need at least one top and one bottom, or a dress, that suit the season. Add more pieces or check their seasons in the closet.</p><button class="btn" data-act="add">Add photos</button></div>`
+    : !picks.length ? `<div class="empty"><h2>Not enough for a full look yet</h2><p>For ${esc(w.temperatureC)}° I need at least one top and one bottom${menswear()?'':', or a dress,'} that suit the season. Add more pieces or check their seasons in the closet.</p><button class="btn" data-act="add">Add photos</button></div>`
     : `<div class="picks">${picks.map(p=>{ const on=worn&&worn.key===p.key; return `<div class="pick ${on?'on':''}">
         ${collage(p.items)}
         <div><span class="mono label">${esc(p.reason)}</span><div class="name">${esc(p.name)}</div><span class="note">${p.items.map(i=>esc(i.name)).join(' · ')}</span></div>
@@ -1179,7 +1244,7 @@ function vTrip(t){
   const items=(t.itemIds||[]).map(byId).filter(Boolean);
   const done=items.filter(i=>t[which]?.[i.id]).length, extras=t.extras||[], exDone=extras.filter(x=>x[which]).length;
   const total=items.length+extras.length, all=done+exDone, act=S.settings.tripId===t.id&&S.settings.mode==='trip';
-  const groups=CATS.filter(c=>items.some(i=>i.category===c));
+  const groups=catsNow().filter(c=>items.some(i=>i.category===c));
   const row=(i)=>{ const on=!!t[which]?.[i.id]; return `<div class="rowc" style="padding:8px 10px 8px 8px"><div class="thumbs">${tile(i)}</div><div class="meta"><strong>${esc(i.name)}</strong><span class="note">${esc(i.color||'')}</span></div>
       <button class="btn ${on?'':'ghost'} small" style="min-width:44px" data-act="tick" data-trip="${esc(t.id)}" data-id="${esc(i.id)}" aria-pressed="${on}" aria-label="${on?'Untick':'Tick'} ${esc(i.name)}">${on?'✓':''}</button>
       <button class="link" data-act="trip-remove" data-trip="${esc(t.id)}" data-id="${esc(i.id)}" aria-label="Remove ${esc(i.name)} from trip">Remove</button></div>`; };
@@ -1228,7 +1293,7 @@ function vWishlist(){
       <label class="mono label" for="wt">WHAT DO YOU WANT, AND WHY?</label>
       <textarea id="wt" name="text" required maxlength="500" rows="3" placeholder="A plain white shirt, light and breathable, to wear over swimwear and in the evenings when it’s very sunny" ${inp}></textarea>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
-        <label class="mono label">CATEGORY<select name="category" ${inp}><option value="">Claude decides</option>${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label>
+        <label class="mono label">CATEGORY<select name="category" ${inp}><option value="">Claude decides</option>${catsNow().map(c=>`<option>${c}</option>`).join('')}</select></label>
         <label class="mono label">FOR A TRIP?<select name="tripId" ${inp}><option value="">No, everyday</option>${trips.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label>
         <label class="mono label">LINK (OPTIONAL)<input name="link" type="url" placeholder="https://…" ${inp}></label></div>
       <div class="actions" style="justify-content:flex-start"><button class="btn" type="submit">Add to wishlist</button>${sample?'<span class="note">Claude then shows where it fits in your outfits and what to look for in the shop.</span>':''}</div></form>
@@ -1272,7 +1337,7 @@ Her style: ${S.style.trim()||'comfortable and put-together'}${bodyLine()?`\nHer 
 Her closet (JSON): ${JSON.stringify(owned.map(i=>({id:i.id,name:i.name,category:i.category,shade:shadeText(i),fabric:texOf(i),seasons:i.seasons?.length?i.seasons:undefined})))}
 Reply with JSON only:
 {"title": the wish as a short product name, max 5 words,
- "category": one of ${JSON.stringify(CATS)},
+ "category": one of ${JSON.stringify(catsNow())},
  "verdict": "great" if it fills a real gap and works with many of her pieces, "good" if it is a nice addition, "skip" if she already owns something that does the same job,
  "summary": one or two plain sentences on what gap it fills and how many new outfits it unlocks (or, for skip, which piece she already has),
  "pairIds": ids of her pieces it goes with,
@@ -1377,8 +1442,10 @@ function vSell(){
     ${hard.length?`<h3 class="sell-h">You wear it, but it’s hard to match</h3><div class="list">${hard.map(row).join('')}</div>`:''}
     ${ask.length?`<h3 class="sell-h">When did you last wear these?</h3><p class="note">${ask.length} ${ask.length===1?'piece':'pieces'} to go, hardest to match first. After that, “Wear this” on Today keeps it up to date.</p><div class="list">${ask.slice(0,5).map(i=>`<div class="rowc"><div class="thumbs">${tile(i)}</div><div class="meta"><strong>${esc(i.name)}</strong></div><div style="flex:1 1 100%">${wornChips(i)}</div></div>`).join('')}</div>`:!list.length&&!hard.length?'<div class="empty"><p>Nothing to sell right now. Everything is worn or easy to match.</p></div>':''}`;
 }
+const BODY_MEN=[['height','Height'],['neck','Collar'],['chest','Chest'],['waist','Waist'],['hips','Hips'],['inseam','Inner leg']];
 const BODY_FIELDS=[['height','Height'],['bust','Bust'],['underbust','Under bust'],['waist','Waist'],['hips','Hips'],['thigh','Thigh'],['bra','Bra size']];
-function bodyLine(){ const b=S.body, parts=BODY_FIELDS.filter(([k])=>String(b[k]||'').trim()).map(([k,l])=>`${l.toLowerCase()} ${String(b[k]).trim()}${k==='bra'?'':' cm'}`); return parts.join(', '); }
+const bodyFields=()=>menswear()?BODY_MEN:BODY_FIELDS;
+function bodyLine(){ const b=S.body, parts=bodyFields().filter(([k])=>String(b[k]||'').trim()).map(([k,l])=>`${l.toLowerCase()} ${String(b[k]).trim()}${k==='bra'?'':' cm'}`); return parts.join(', '); }
 function vStyle(){
   return `<div class="head"><div><span class="mono label">■ my style</span><h1>What I like to wear</h1></div></div>
     <section class="list"><span class="mono label">COLOURS</span>${lookPicker()}</section>
@@ -1389,10 +1456,10 @@ function vStyle(){
     <section class="list"><span class="mono label">WHAT I LEARNED FROM YOUR REMIXES</span>
       ${neverList().map(x=>nm(x.a)&&nm(x.b)?`<div class="rowc"><div class="meta"><strong>Never ${esc(nm(x.a))} with ${esc(nm(x.b))}</strong>${x.why?`<span class="note">${esc(x.why)}</span>`:''}</div><button class="btn ghost small" type="button" data-act="taste-del" data-v="${esc(x.at)}">Forget</button></div>`:'').join('')}
       ${tasteList().length?tasteList().map(t=>{ const f=(l)=>(l||[]).map(nm).filter(Boolean).map(esc).join(', '), o=f(t.out), n=f(t.in), k=f(t.kept); return `<div class="rowc"><div class="meta">${o?`<strong>${o} → ${n||'left out'}</strong>`:`<strong>Added ${n}</strong>`}${k?`<span class="note">with ${k}</span>`:''}${t.note?`<span class="note">You asked: ${esc(t.note)}</span>`:''}</div><button class="btn ghost small" type="button" data-act="taste-del" data-v="${esc(t.at)}">Forget</button></div>`; }).join(''):neverList().length?'':'<p class="note">Nothing yet. Tap Remix on an outfit, and what you keep and change shows up here.</p>'}</section>
-    <details class="rowc rules"><summary><strong>The outfit rules</strong> <span class="note">what goes with what</span></summary><ul>${RULES.map(([t,x])=>`<li><strong>${esc(t)}.</strong> ${esc(x)}</li>`).join('')}</ul><p class="note">Want your own rule? Add it to your style notes above, for example “never gold sandals with black”.</p></details>
+    <details class="rowc rules"><summary><strong>The outfit rules</strong> <span class="note">what goes with what</span></summary><ul>${rulesNow().map(([t,x])=>`<li><strong>${esc(t)}.</strong> ${esc(x)}</li>`).join('')}</ul><p class="note">Want your own rule? Add it to your style notes above, for example “never gold sandals with black”.</p></details>
     <form data-form="body" class="list" style="margin-top:12px"><span class="mono label">MY FIT · PRIVATE TO YOU</span>
       <p class="note">Claude uses these to choose cuts and lengths that suit your proportions. Centimetres.</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px">${BODY_FIELDS.map(([k,l])=>`<label style="display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600">${l}<input name="${k}" inputmode="decimal" value="${esc(S.body[k])}" style="font-size:16px;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:12px;padding:10px;min-height:44px"></label>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px">${bodyFields().map(([k,l])=>`<label style="display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600">${l}<input name="${k}" inputmode="decimal" value="${esc(S.body[k])}" style="font-size:16px;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:12px;padding:10px;min-height:44px"></label>`).join('')}</div>
       <div><button class="btn" type="submit">Save my fit</button></div></form>${vAbout()}`;
 }
 function openEditor(id){
@@ -1400,11 +1467,11 @@ function openEditor(id){
   $('#layer').innerHTML=`<div class="overlay" data-act="close"><form class="drawer" data-form="item" data-id="${esc(id)}" role="dialog" aria-modal="true" aria-label="Edit ${esc(it.name)}">
     ${tile(it)}${isPrivate(it)?`<div>${unhideBtn()}</div>`:''}
     <label>Name<input name="name" value="${esc(it.name)}" required maxlength="60"></label>
-    <label>Category<select name="category">${CATS.map(c=>`<option ${c===it.category?'selected':''}>${c}</option>`).join('')}</select></label>
+    <label>Category<select name="category">${catsNow().map(c=>`<option ${c===it.category?'selected':''}>${c}</option>`).join('')}</select></label>
     <label>Colour<select name="color"><option value="">—</option>${COLORS.map(c=>`<option ${c===it.color?'selected':''}>${c}</option>`).join('')}</select></label>
     <fieldset style="border:0;padding:0;margin:0"><legend style="font-size:14px;font-weight:600;margin-bottom:6px">Seasons (none = all year)</legend><div class="checks">${SEASONS.map(s=>`<label><input type="checkbox" name="seasons" value="${s}" ${(it.seasons||[]).includes(s)?'checked':''}>${s}</label>`).join('')}</div></fieldset>
     ${it.category==='Bottoms'?`<label>Length<select name="length"><option value="short" ${bottomLength(it)==='short'?'selected':''}>Short</option><option value="long" ${bottomLength(it)==='long'?'selected':''}>Long</option></select></label>`:''}
-    ${['Tops','Bottoms','Skirts','Dresses','Swimwear'].includes(it.category)?`<label>On period days<select name="comfy">${[['','Follow my rules'],['yes','Fine to wear'],['no','Skip it']].map(([v,l])=>`<option value="${v}" ${(it.comfy||'')===v?'selected':''}>${l}</option>`).join('')}</select></label>`:''}
+    ${!menswear()&&['Tops','Bottoms','Skirts','Dresses','Swimwear'].includes(it.category)?`<label>On period days<select name="comfy">${[['','Follow my rules'],['yes','Fine to wear'],['no','Skip it']].map(([v,l])=>`<option value="${v}" ${(it.comfy||'')===v?'selected':''}>${l}</option>`).join('')}</select></label>`:''}
     <label>Occasion<select name="occasion"><option value="">—</option>${OCCASIONS.map(c=>`<option ${c===it.occasion?'selected':''}>${c}</option>`).join('')}</select></label>
     <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px"><legend style="font-size:14px;font-weight:600;margin-bottom:6px">From the label</legend>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
@@ -1519,7 +1586,7 @@ async function addPhoto(file){
     if(sample && imagesOk){
       try{
         const v=await sample.json(`You tag one piece of clothing from a photo for a personal wardrobe app. The photo may be messy (on a bed, a hanger, the floor); describe the main garment only.
-Reply with JSON only: {"name": plain 2 to 4 word name like "Cream chunky knit", "category": one of ${JSON.stringify(CATS)}, "color": one of ${JSON.stringify(COLORS)}, "seasons": array of the seasons from ${JSON.stringify(SEASONS)} it is comfortable to wear in (all four if it works year-round), "occasion": one of ${JSON.stringify(OCCASIONS)}, "fabric": one of ${JSON.stringify(FABRICS)}}`, {images:[small], modelTier:'quick'});
+Reply with JSON only: {"name": plain 2 to 4 word name like "Cream chunky knit", "category": one of ${JSON.stringify(catsNow())}, "color": one of ${JSON.stringify(COLORS)}, "seasons": array of the seasons from ${JSON.stringify(SEASONS)} it is comfortable to wear in (all four if it works year-round), "occasion": one of ${JSON.stringify(OCCASIONS)}, "fabric": one of ${JSON.stringify(FABRICS)}}`, {images:[small], modelTier:'quick'});
         if(v && typeof v==='object'){
           if(typeof v.name==='string' && v.name.trim()) base.name=v.name.trim().slice(0,60);
           if(CATS.includes(v.category)) base.category=v.category;
@@ -1600,6 +1667,7 @@ async function act(el){
   }
   if(a==='look-pick'){ const look=el.dataset.v; S.settings={...S.settings,look}; applyLook(look); document.querySelectorAll('[data-act=look-pick]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===look)); if(S.settings.setup) await db.doc('settings/main').set(S.settings); return; }
   if(a==='su-style'){ keepSetup(); const t=S.setup.styles, v=el.dataset.v; t.has(v)?t.delete(v):t.add(v); el.setAttribute('aria-pressed',t.has(v)); return; }
+  if(a==='su-gender'){ keepSetup(); const g=el.dataset.v; S.setup.gender=g; S.setup.askGender=false; S.settings={...S.settings,gender:g,wears:wearsFor(g)}; if(examples().length) await removeExamples(); render(); $(`[data-act=su-gender][data-v=${g}]`)?.focus(); return; }
   if(a==='su-back'){ keepSetup(); S.step=(S.step||1)-1; render(); return; }
   if(a==='su-examples'){ if(!examples().length){ el.disabled=true; await addExamples(); } return; }
   if(a==='su-clear'){ await removeExamples(); toast('Example clothes removed.'); return; }
@@ -1692,8 +1760,8 @@ document.addEventListener('submit',async(e)=>{
   if(f.dataset.form==='expected'){ const d=String(fd.get('day')||''); document.activeElement?.blur(); f.reset(); if(d) await saveCycle({expected:[...S.cycle.expected,d]}); return; }
   if(f.dataset.form==='cycle'){ await saveCycle({cycle:+fd.get('cycle')||S.cycle.cycle, length:+fd.get('length')||S.cycle.length},false); toast('Saved.'); return; }
   if(f.dataset.form==='setup'){ await nextSetup(); return; }
-  if(f.dataset.form==='about'){ const city=String(fd.get('city')||'').trim(), same=city===S.settings.home?.place; await db.doc('settings/main').set({...S.settings, name:String(fd.get('name')||'').trim(), home:same?S.settings.home:{place:city||'Home',latitude:null,longitude:null}, skipCalendars:String(fd.get('skip')||'').toLowerCase().split(/[,\s]+/).filter(x=>x.length>2).slice(0,20), cycle:fd.get('cycle')==='on'}); if(!same){ db.doc('weather/home').delete().catch(()=>{}); db.doc('weather/home-days').delete().catch(()=>{}); } if(mcp) loadPlans(true); toast('Saved.'); return; }
-  if(f.dataset.form==='body'){ const b={}; BODY_FIELDS.forEach(([k])=>{ const v=String(fd.get(k)||'').trim().slice(0,12); if(v) b[k]=v; }); await db.doc('settings/body').set({...b, at:Date.now()}); toast('Saved. Today’s looks will take your fit into account.'); return; }
+  if(f.dataset.form==='about'){ const city=String(fd.get('city')||'').trim(), same=city===S.settings.home?.place; await db.doc('settings/main').set({...S.settings, name:String(fd.get('name')||'').trim(), home:same?S.settings.home:{place:city||'Home',latitude:null,longitude:null}, skipCalendars:String(fd.get('skip')||'').toLowerCase().split(/[,\s]+/).filter(x=>x.length>2).slice(0,20), gender:fd.get('gender')||'none', wears:wearsFor(fd.get('gender')), cycle:fd.get('cycle')==='on'&&fd.get('gender')!=='male'}); if(!same){ db.doc('weather/home').delete().catch(()=>{}); db.doc('weather/home-days').delete().catch(()=>{}); } if(mcp) loadPlans(true); toast('Saved.'); return; }
+  if(f.dataset.form==='body'){ const b={...S.body}; bodyFields().forEach(([k])=>{ const v=String(fd.get(k)||'').trim().slice(0,12); if(v) b[k]=v; else delete b[k]; }); await db.doc('settings/body').set({...b, at:Date.now()}); toast('Saved. Today’s looks will take your fit into account.'); return; }
   if(f.dataset.form==='style'){ const t=String(fd.get('style')||'').slice(0,3000); await db.doc('settings/style').set({text:t, at:Date.now()}); toast('Saved. Today’s looks will follow it.'); return; }
   if(f.dataset.form==='trip'){
     const city=String(fd.get('city')).trim(), name=String(fd.get('name')).trim();
